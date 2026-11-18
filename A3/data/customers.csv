@@ -1,0 +1,6 @@
+arrival_minute,service_type,service_minutes
+0,general,5
+1,special,15
+1,general,2
+6,general,4
+10,special,8
