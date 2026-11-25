@@ -1,6 +1,6 @@
-arrival_minute,service_type,service_minutes
-0,general,5
-1,special,15
-1,general,2
-6,general,4
-10,special,8
+name,arrival_minute,service_type,service_minutes
+陈晓,0,general,5
+王宁,1,special,15
+李晨,1,general,2
+周悦,6,general,4
+赵明,10,special,8
