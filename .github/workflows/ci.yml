@@ -136,10 +136,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev
 
-      - name: 安装 Qt 6.8.3（带缓存）
+      - name: 安装 Qt 6.12.0（带缓存）
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.8.3"
+          version: "6.12.0"
           cache: true
 
       - name: 运行 Qt6 + CMake 构建验证
