@@ -1,0 +1,91 @@
+name: "🐛 Bug 报告 | Bug Report"
+description: "报告一个可复现的模块缺陷或集成问题 | Report a reproducible bug"
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先完成前置检查，并尽量提供最小、可复现的输入样例与报错输出。
+        Please complete the checklist and provide minimal reproduction steps.
+
+  - type: checkboxes
+    id: essential-checks
+    attributes:
+      label: "前置检查 | Essential Checklist"
+      options:
+        - label: "我已检查现有 Issue 与 README.md 契约，确认这不是重复问题 | I searched existing issues and checked README.md."
+          required: true
+        - label: "我已使用当前环境按下方步骤实际复现 | I reproduced this with the environment and steps below."
+          required: true
+        - label: "我确认这是缺陷，而非接口调整或任务讨论 | This is a bug, not an interface proposal or task."
+          required: true
+
+  - type: dropdown
+    id: affected-module
+    attributes:
+      label: "受影响板块 | Affected Module"
+      options:
+        - "A3 - 成员 1（客户录入与系统账号 / input & account）"
+        - "A3 - 成员 2（取号、排队与叫号 / waiting_queue）"
+        - "A3 - 成员 3（窗口办理与模拟推进 / simulation & event_list）"
+        - "A3 - 成员 4（记录、统计、主窗口与 CMake / records, statistics & app）"
+        - "A3 - 跨模块接口或数据库事务"
+        - "B5 - 最佳任务分配方案"
+        - "构建脚本、文档或仓库规范"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: "编译与运行环境 | Environment"
+      description: "填写操作系统、编译器、CMake 与 Qt6 版本。"
+      placeholder: "例如：Windows 11 + MinGW g++ 14.2 + CMake 3.30 + Qt 6.8"
+    validations:
+      required: true
+
+  - type: input
+    id: commit
+    attributes:
+      label: "分支或 Commit | Branch or Commit"
+      description: "填写复现时的 Git 分支名或 commit SHA。"
+      placeholder: "例如：main @ dbeac3a 或 feat/member4-records"
+    validations:
+      required: true
+
+  - type: textarea
+    id: current-behavior
+    attributes:
+      label: "问题描述 | Current Behavior"
+      description: "清楚说明实际发生了什么。| Describe what actually happened."
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: "期望行为 | Expected Behavior"
+      description: "对照 README.md 说明你期望的行为或输出。| Describe what you expected."
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction-steps
+    attributes:
+      label: "复现步骤与测试数据 | Reproduction Steps & Input"
+      description: "列出复现步骤，如有涉及请附 CSV 行、窗口数量或模拟输入。| List steps and test input."
+      placeholder: |
+        1. 启动 / 编译……
+        2. 输入或导入……
+        3. 观察到……
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs-or-screenshots
+    attributes:
+      label: "脱敏日志或截图 | Sanitized Logs or Screenshots"
+      description: "贴上编译报错、测试输出或界面截图。请勿包含真实账号密码、本机密钥或隐私数据。"
+      render: shell

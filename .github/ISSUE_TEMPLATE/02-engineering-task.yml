@@ -1,0 +1,62 @@
+name: "🧭 工程任务 / 接口协商 | Engineering Task"
+description: "模块开发认领、跨模块接口约定或结构重构 | Propose a task or interface change"
+title: "[Task] "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        用于规划模块任务或协商跨模块函数签名/数据契约，避免多人各自实现后无法对接。
+        Use this form to coordinate module milestones or cross-module interfaces.
+
+  - type: dropdown
+    id: owner-module
+    attributes:
+      label: "负责板块 | Target Module"
+      options:
+        - "A3 - 成员 1（客户录入与系统账号）"
+        - "A3 - 成员 2（取号、排队与叫号）"
+        - "A3 - 成员 3（窗口办理与模拟推进）"
+        - "A3 - 成员 4（记录、统计、主窗口与 CMake）"
+        - "A3 - 跨模块接口约定"
+        - "B5 - 最佳任务分配方案"
+        - "文档与协作基建"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: "目标与背景 | Goal & Context"
+      description: "说明要解决的问题、当前缺口或前置阻塞项。| Explain the goal or blocker."
+    validations:
+      required: true
+
+  - type: textarea
+    id: interface-impact
+    attributes:
+      label: "跨模块接口影响 | Cross-Module Interface Impact"
+      description: "说明是否涉及 README.md 第 8 节公共头文件、SQLite 表结构或模块间调用签名。"
+      placeholder: |
+        - 涉及文件：例如 A3/model/record.hpp
+        - 需要对接的成员：例如 成员 1、成员 3
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance-evidence
+    attributes:
+      label: "验收标准 | Acceptance Evidence"
+      description: "列出完成该任务所需的编译命令、单元测试或 README.md 第 6 节验收用例。"
+      placeholder: |
+        - 独立测试通过（如 g++ -std=c++17 ...）
+        - 对应 README.md 第 6 节场景验算一致
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: "参考资料 | References"
+      description: "附上相关 Issue、PR 或 README.md 小节位置。"
