@@ -92,15 +92,16 @@ chore: add .gitignore and remove duplicate A3/README.md
 
 ### 工具链基线
 
-- **C++ 标准**：`C++17`（开启高告警级别：GCC/Clang 使用 `-Wall -Wextra -Wpedantic`，MSVC 使用 `/W4`）。
+- **C++ 标准**：`C++17`（开启高告警级别：GCC/Clang 使用 `-Wall -Wextra -Wpedantic`，MSVC 使用 `/W4 /utf-8`）。
 - **Qt 与构建**：`Qt 6`（`Qt6::Widgets`、`Qt6::Sql`、`Qt6::Network`）+ `CMake`（由成员 4 维护 `A3/CMakeLists.txt`）。团队内建议统一桌面 Kit（如 MinGW 64-bit 或 MSVC）后再进行全量联调。
 - **克隆路径**：Windows 下建议将仓库克隆到**纯英文（ASCII）路径**（如 `D:\Projects\A3-B5`），避免 CMake / MinGW `ld` 传递含中文的绝对路径时出现乱码找不到文件的报错。
 
 ### 编码与代码风格
 
 - **文件编码与行尾**：源码、头文件、CMake、CSV 与 Markdown 统一使用 **UTF-8（无 BOM）** 与 LF 行尾（已通过 [.gitattributes](.gitattributes) 约束），避免中文字符串在 Windows 多编译器间乱码。
-- **头文件与命名**：头文件统一使用 `#pragma once`，公共模型放在 `namespace a3` 中；类型使用 `PascalCase`，结构体字段与函数使用 `camelCase`，类私有成员可使用尾随下划线（如 `nextTicketNumber_`），参考 [A3/model/waiting_queue.hpp](A3/model/waiting_queue.hpp) 与 [A3/ui/waiting_queue_panel.cpp](A3/ui/waiting_queue_panel.cpp)。
-- **注释规范**：注释使用简体中文，优先说明设计意图、边界约束或业务规则（如同一分钟事件顺序、事务回滚原因），避免重复翻译代码字面意思。
+- **格式与缩进**：遵循根目录 [.clang-format](.clang-format)（4 空格缩进、不用 Tab、行尾无空白、文件末尾保留单一换行、`Attach` 花括号风格、指针左靠齐 `Node*`）。
+- **头文件与命名**：非占位头文件统一使用 `#pragma once`，公共模型放在 `namespace a3` 中；类型使用 `PascalCase`，结构体字段与函数使用 `camelCase`，类私有成员可使用尾随下划线（如 `nextTicketNumber_`），参考 [A3/model/waiting_queue.hpp](A3/model/waiting_queue.hpp) 与 [A3/ui/waiting_queue_panel.cpp](A3/ui/waiting_queue_panel.cpp)。
+- **注释规范**：注释使用**简体中文**（禁止使用繁体专用字，也不要写大段纯英文说明性注释），`//` 后留一个空格；优先说明设计意图、边界约束或业务规则（如同一分钟事件顺序、事务回滚原因），避免重复翻译代码字面意思。以上规则由 [style_gate.py](tools/gates/style_gate.py) 自动检查。
 
 ### 禁止提交的文件（[.gitignore](.gitignore)）
 
@@ -111,9 +112,19 @@ chore: add .gitignore and remove duplicate A3/README.md
 - 运行时数据库与日志：`*.db`、`*.sqlite`、`*.log`、`*.tmp`；
 - AI 工具本地配置与密钥：`.codex/`、`.claude/`、`.gemini/`、`.cursor/`、`.env` 等。
 
-## 本地验证与测试
+## 本地验证与 CI/CD
 
-- **无 Qt 依赖的纯 C++ 模块**（如队列、有序事件链表、统计与校验、B5 求解器）：参考 [A3/tests/test_waiting_queue.cpp](A3/tests/test_waiting_queue.cpp) 编写独立自测，并在本地编译运行全部通过后再提 PR。例如验证成员 2 队列模块（构建产物放在被忽略的 `build/` 目录）：
+### 提交前必过检查
+
+在提交 PR 前，请先在仓库根目录运行代码/注释风格门禁与 C++17 独立编译测试（纯 Python 标准库即可运行，不额外依赖第三方包）：
+
+```bash
+python -X utf8 tools/gates/style_gate.py --repo-hygiene
+python -X utf8 -m unittest tools/gates/test_style_gate.py -v
+python -X utf8 tools/ci/run_cpp_checks.py --mode standalone
+```
+
+- **无 Qt 依赖的纯 C++ 模块**（如队列、有序事件链表、统计与校验、B5 求解器）：参考 [A3/tests/test_waiting_queue.cpp](A3/tests/test_waiting_queue.cpp) 编写独立自测；也可直接用相对路径手动编译运行：
 
 ```bash
 mkdir -p build
@@ -121,7 +132,12 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -I A3/model A3/tests/test_waiting_queue.
 ./build/test_waiting_queue.exe
 ```
 
-- **Qt / 完整工程集成改动**：接入 `A3/CMakeLists.txt` 后，提交前至少完成一次干净配置与编译；涉及业务流程或数据库事务改动时，对照 [README.md 第 6 节](README.md#6-csv-样例和验收结果) 手工回归关键场景（如 `001–005` 固定样例平均逗留时间 `3.67` 与 `14.50` 分钟、覆盖取消/回滚）。
+- **Qt / 完整工程集成改动**：接入 `A3/CMakeLists.txt` 后，可使用 `python -X utf8 tools/ci/run_cpp_checks.py --mode qt-cmake` 或在 Qt Creator 中完成干净配置与编译；涉及业务流程或数据库事务改动时，对照 [README.md 第 6 节](README.md#6-csv-样例和验收结果) 手工回归关键场景（如 `001–005` 固定样例平均逗留时间 `3.67` 与 `14.50` 分钟、覆盖取消/回滚）。
+
+### GitHub Actions 流水线
+
+- **CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）**：每次推送到 `main`、`v*` 标签或发起 PR 时自动运行三组检查：`style_gate.py` 风格/中文注释/仓库卫生门禁、Linux + Windows 双平台纯 C++17 编译与单测、Linux + Windows 双平台 Qt 6.8 + CMake 构建验证。**CI 不绿不合并。**
+- **CD（[.github/workflows/release.yml](.github/workflows/release.yml)）**：仅当 `v*` 标签通过全部 CI 检查后自动触发，构建 Windows（含 `windeployqt` 依赖）与 Linux 便携压缩包并生成 `SHA256SUMS.txt`，随后发布到 GitHub Release。
 
 ## 提交 Pull Request
 
@@ -146,5 +162,5 @@ Thank you for collaborating on the `A3-B5` data structures course project.
 - **Single spec & shared contracts**: Root [README.md](README.md) is the single source of truth for A3. Modules must reuse the shared C++17 headers under `A3/model/` defined in Section 8 without duplicating structs or silently changing signatures. Agree on cross-module entry points via an Engineering Task Issue before coding.
 - **AI-assisted contributions**: AI tools are welcome, but contributors must understand, manually review, and verify every line in their PR. Do not bypass manual data-structure requirements (linked-list `WaitingQueue` and `event_list`), and never commit local AI tool folders (`.codex/`, `.claude/`, `.gemini/`, etc.).
 - **Hygiene & encoding**: Keep all source and docs in UTF-8 (no BOM) with LF line endings (`.gitattributes`). Never commit `build/`, `*.exe`, `*.user`, `*.db`, IDE configs, or unrelated documents/binaries (`.gitignore`).
-- **Verification**: Compile core C++17 modules with `-std=c++17 -Wall -Wextra -Wpedantic` (or `/W4`) and pass standalone tests before opening a PR; include build/test output and UI screenshots in [the PR template](.github/PULL_REQUEST_TEMPLATE.md).
+- **Verification**: Run `python -X utf8 tools/gates/style_gate.py --repo-hygiene` and `python -X utf8 tools/ci/run_cpp_checks.py --mode standalone` (and `--mode qt-cmake` once Qt/CMake is configured) before opening a PR; CI (`.github/workflows/ci.yml`) must be green before merging, and `v*` tags trigger `.github/workflows/release.yml` only after CI passes. Include validation output and UI screenshots in [the PR template](.github/PULL_REQUEST_TEMPLATE.md).
 - **License**: Contributions are licensed under the [MIT License](LICENSE).

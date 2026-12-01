@@ -16,8 +16,9 @@
 - [ ] 从上游最新 `main` 拉取的独立主题分支，未混入无关重构、格式化或他人模块改动
 - [ ] 未改动公共类型，或已同步更新 `README.md` 第 8 节并通知关联成员
 - [ ] 队列与事件链表等题目要求的手动结构未使用 `std::queue` / `std::priority_queue` / `std::multimap` 替代
-- [ ] 源文件与文档保持 UTF-8（无 BOM）编码，未提交 `build/`、`*.exe`、`*.user`、`*.db` 或 `.codex/` 等本地产物/配置
-- [ ] 本地编译与单元测试已通过（见下方验证记录）
+- [ ] 源文件与文档保持 UTF-8（无 BOM）编码、使用简体中文注释，且已通过 `python -X utf8 tools/gates/style_gate.py --repo-hygiene`
+- [ ] 已运行 `python -X utf8 tools/ci/run_cpp_checks.py --mode standalone`（及适用时的 `--mode qt-cmake`）并确认 CI 全绿
+- [ ] 未提交 `build/`、`*.exe`、`*.user`、`*.db` 或 `.codex/` 等本地产物/配置
 - [ ] 若使用 AI 辅助编写或修改代码，已逐行人工审查并理解所有行为变化与边界条件
 
 ## 验证命令与结果 | Verification
