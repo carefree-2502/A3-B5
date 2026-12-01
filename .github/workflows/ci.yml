@@ -136,10 +136,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev
 
+      # aqtinstall 3.3.0 尚未包含 Windows Qt 6.11+ 分架构目录兼容修复，固定到已合入该修复的上游提交
       - name: 安装 Qt 6.12.0（带缓存）
         uses: jurplel/install-qt-action@v4
         with:
           version: "6.12.0"
+          aqtsource: "git+https://github.com/miurahr/aqtinstall.git@4c75985"
+          py7zrversion: ">=1.1.3"
           cache: true
 
       - name: 运行 Qt6 + CMake 构建验证
