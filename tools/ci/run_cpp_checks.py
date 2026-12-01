@@ -36,6 +36,14 @@ _STANDALONE_SUITES: list[dict[str, object]] = [
         ],
         "includes": ["A3/model"],
     },
+    {
+        "name": "A3 成员 4 记录与统计自测 (DailyStatistics)",
+        "sources": [
+            "A3/tests/test_member4_core.cpp",
+            "A3/statistics/daily_statistics.cpp",
+        ],
+        "includes": ["A3/model", "A3"],
+    },
 ]
 
 
