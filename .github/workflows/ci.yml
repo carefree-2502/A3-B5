@@ -1,0 +1,159 @@
+# CI 工作流：参考同作者仓库风格，将「代码与中文注释门禁」「纯 C++17 独立测试」与「Qt6 + CMake 跨平台构建」分列为独立门禁。
+# - lint-and-gates：零依赖检查 UTF-8（无 BOM）、缩进空白、中文注释、手写数据结构红线、YAML 合法性与仓库卫生；
+# - cpp-standalone：在 Linux 与 Windows 上用 -std=c++17 -Wall -Wextra -Wpedantic 编译全部非 Qt 源码并跑独立单测；
+# - qt-cmake：安装 Qt 6（带缓存），有 A3/CMakeLists.txt 时跑完整构建与 CTest，暂未建时用临时探针编译现有 Qt 控件。
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-gates:
+    name: Style, comments & hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 运行代码风格、中文注释与仓库卫生门禁
+        shell: bash
+        run: |
+          set -o pipefail
+          python -X utf8 tools/gates/style_gate.py --repo-hygiene | tee /tmp/style_gate.log
+
+      - name: 将风格门禁摘要写入 Job Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## 代码风格与仓库卫生门禁"
+            echo ""
+            echo '```text'
+            if [ -f /tmp/style_gate.log ]; then
+              cat /tmp/style_gate.log
+            else
+              echo "（style_gate 未产生输出）"
+            fi
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+      - name: 运行门禁自身单元测试
+        run: python -X utf8 -m unittest tools/gates/test_style_gate.py -v
+
+      - name: 校验 GitHub YAML 模板与工作流语法
+        run: |
+          python -X utf8 -m pip install --quiet pyyaml
+          python -X utf8 - <<'EOF'
+          import glob
+          import yaml
+
+          files = sorted(
+              glob.glob(".github/ISSUE_TEMPLATE/*.yml")
+              + glob.glob(".github/workflows/*.yml")
+          )
+          assert files, "未找到任何待校验的 YAML 文件"
+          for path in files:
+              with open(path, encoding="utf-8") as fh:
+                  yaml.safe_load(fh)
+              print(f"YAML OK: {path}")
+          EOF
+
+  cpp-standalone:
+    name: C++17 standalone (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 配置 Windows MinGW g++（若存在 MSYS2 工具链则优先加入 PATH）
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if [ -x /c/msys64/mingw64/bin/g++.exe ]; then
+            echo "C:\\msys64\\mingw64\\bin" >> "${GITHUB_PATH}"
+          fi
+          which g++ || true
+
+      - name: 编译检查与运行独立 C++17 单元测试
+        shell: bash
+        run: python -X utf8 tools/ci/run_cpp_checks.py --mode standalone --summary "${GITHUB_STEP_SUMMARY}"
+
+  qt-cmake:
+    name: Qt6 & CMake (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装 Ubuntu OpenGL 与 XKB 依赖
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev
+
+      - name: 安装 Qt 6.8.3（带缓存）
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          cache: true
+
+      - name: 运行 Qt6 + CMake 构建验证
+        shell: bash
+        run: |
+          python -X utf8 tools/ci/run_cpp_checks.py \
+            --mode qt-cmake \
+            --summary "${GITHUB_STEP_SUMMARY}" \
+            --artifact-dir "${RUNNER_TEMP}/a3-artifacts"
+
+      - name: 上传 A3 构建产物（若已接入 CMakeLists.txt）
+        if: hashFiles('A3/CMakeLists.txt') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3-${{ runner.os }}
+          path: ${{ runner.temp }}/a3-artifacts/
+          if-no-files-found: ignore

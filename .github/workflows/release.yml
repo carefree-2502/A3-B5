@@ -1,0 +1,208 @@
+# CD 发布工作流：参考 pioneer-wiki 的 release-image.yml 链路设计：
+#   推送 v* 标签 -> CI 全绿通过 -> 自动触发本工作流 -> 跨平台打包与 SHA-256 校验 -> 发布 GitHub Release。
+# 普通 main 推送与 PR 只跑 CI，不触发发布；也可通过 workflow_dispatch 手动补发指定标签。
+
+name: Release
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 需要打包发布的现有 v* 标签（例如 v1.0.0）
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-a3-b5
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Resolve tag
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      ref: ${{ steps.meta.outputs.ref }}
+    steps:
+      - name: 解析并校验 v* 标签
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+            REF="refs/tags/${TAG#refs/tags/}"
+          else
+            TAG="${{ github.event.workflow_run.head_branch }}"
+            REF="${{ github.event.workflow_run.head_sha }}"
+          fi
+          TAG="${TAG#refs/tags/}"
+          case "$TAG" in
+            v*) ;;
+            *) echo "::error::'$TAG' 不是合法的 v* 标签"; exit 1 ;;
+          esac
+          gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" >/dev/null \
+            || { echo "::error::标签 refs/tags/$TAG 不存在"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    name: Package Windows x64
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: 检出标签对应提交
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+
+      - name: 安装 Qt 6.8.3（带缓存）
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          cache: true
+
+      - name: 构建 A3（含 windeployqt 打包）与 B5
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE="${RUNNER_TEMP}/release-win"
+          mkdir -p "${STAGE}"
+          BUILT_ANY=0
+
+          if [ -f "A3/CMakeLists.txt" ]; then
+            cmake -S A3 -B "${RUNNER_TEMP}/build-a3" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "${RUNNER_TEMP}/build-a3" --config Release
+            mkdir -p "${STAGE}/A3"
+            find "${RUNNER_TEMP}/build-a3" -type f -name "*.exe" ! -path "*/CMakeFiles/*" -exec cp {} "${STAGE}/A3/" \;
+            for exe in "${STAGE}"/A3/*.exe; do
+              [ -f "$exe" ] && windeployqt --no-translations "$exe"
+            done
+            BUILT_ANY=1
+          fi
+
+          if grep -Eq '\bint[[:space:]]+main[[:space:]]*\(' B5/app/main.cpp 2>/dev/null; then
+            mkdir -p "${STAGE}/B5"
+            if [ -x /c/msys64/mingw64/bin/g++.exe ]; then
+              export PATH="/c/msys64/mingw64/bin:${PATH}"
+            fi
+            mapfile -t B5_SRCS < <(find B5 -name "*.cpp" ! -path "*/tests/*" | sort)
+            g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -I B5 "${B5_SRCS[@]}" -o "${STAGE}/B5/b5_assignment.exe"
+            cp -r B5/data "${STAGE}/B5/"
+            BUILT_ANY=1
+          fi
+
+          if [ "${BUILT_ANY}" -eq 0 ]; then
+            echo "::error::当前标签尚无 A3/CMakeLists.txt 或可运行的 B5 main() 实现，暂无可发布产物"
+            exit 1
+          fi
+
+          PKG="A3-B5-${{ needs.prepare.outputs.tag }}-windows-x64.zip"
+          (cd "${STAGE}" && 7z a -tzip "${RUNNER_TEMP}/${PKG}" .)
+
+      - name: 上传 Windows 发布包
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows
+          path: ${{ runner.temp }}/A3-B5-*-windows-x64.zip
+
+  build-linux:
+    name: Package Linux x64
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: 检出标签对应提交
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+
+      - name: 安装 Ubuntu OpenGL 与 XKB 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev
+
+      - name: 安装 Qt 6.8.3（带缓存）
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          cache: true
+
+      - name: 构建 A3 与 B5
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE="${RUNNER_TEMP}/release-linux"
+          mkdir -p "${STAGE}"
+          BUILT_ANY=0
+
+          if [ -f "A3/CMakeLists.txt" ]; then
+            cmake -S A3 -B "${RUNNER_TEMP}/build-a3" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "${RUNNER_TEMP}/build-a3" --config Release
+            mkdir -p "${STAGE}/A3"
+            find "${RUNNER_TEMP}/build-a3" -maxdepth 3 -type f -executable ! -name "*.so*" ! -name "*.sh" ! -path "*/CMakeFiles/*" -exec cp {} "${STAGE}/A3/" \;
+            BUILT_ANY=1
+          fi
+
+          if grep -Eq '\bint[[:space:]]+main[[:space:]]*\(' B5/app/main.cpp 2>/dev/null; then
+            mkdir -p "${STAGE}/B5"
+            mapfile -t B5_SRCS < <(find B5 -name "*.cpp" ! -path "*/tests/*" | sort)
+            g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -I B5 "${B5_SRCS[@]}" -o "${STAGE}/B5/b5_assignment"
+            cp -r B5/data "${STAGE}/B5/"
+            BUILT_ANY=1
+          fi
+
+          if [ "${BUILT_ANY}" -eq 0 ]; then
+            echo "::error::当前标签尚无 A3/CMakeLists.txt 或可运行的 B5 main() 实现，暂无可发布产物"
+            exit 1
+          fi
+
+          PKG="A3-B5-${{ needs.prepare.outputs.tag }}-linux-x64.tar.gz"
+          tar -czf "${RUNNER_TEMP}/${PKG}" -C "${STAGE}" .
+
+      - name: 上传 Linux 发布包
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux
+          path: ${{ runner.temp }}/A3-B5-*-linux-x64.tar.gz
+
+  publish:
+    name: Publish GitHub Release
+    needs: [prepare, build-windows, build-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 下载跨平台发布包
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: 生成 SHA-256 校验清单并发布 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ needs.prepare.outputs.tag }}"
+          cd release-assets
+          sha256sum A3-B5-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Release ${TAG} 已存在，更新资产"
+          else
+            gh release create "${TAG}" --title "${TAG}" --generate-notes --verify-tag
+          fi
+          gh release upload "${TAG}" A3-B5-* SHA256SUMS.txt --clobber
