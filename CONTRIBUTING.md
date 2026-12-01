@@ -136,7 +136,7 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -I A3/model A3/tests/test_waiting_queue.
 
 ### GitHub Actions 流水线
 
-- **CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）**：每次推送到 `main`、`v*` 标签或发起 PR 时自动运行三组检查：`style_gate.py` 风格/中文注释/仓库卫生门禁、Linux + Windows 双平台纯 C++17 编译与单测、Linux + Windows 双平台 Qt 6.8 + CMake 构建验证。**CI 不绿不合并。**
+- **CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）**：每次推送到 `main`、`v*` 标签或发起 PR 时自动运行三组检查：`style_gate.py` 风格/中文注释/仓库卫生门禁、Linux + Windows 双平台纯 C++17 编译与单测、Linux + Windows 双平台 Qt 6.12 + CMake 构建验证。**CI 不绿不合并。**
 - **CD（[.github/workflows/release.yml](.github/workflows/release.yml)）**：仅当 `v*` 标签通过全部 CI 检查后自动触发，构建 Windows（含 `windeployqt` 依赖）与 Linux 便携压缩包并生成 `SHA256SUMS.txt`，随后发布到 GitHub Release。
 
 ## 提交 Pull Request
