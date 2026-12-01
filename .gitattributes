@@ -1,0 +1,30 @@
+# 统一行尾为 LF，避免跨平台协作时因 CRLF/LF 差异产生无效 diff
+* text=auto eol=lf
+
+*.c text
+*.cpp text
+*.h text
+*.hpp text
+*.ui text
+*.qrc text
+*.cmake text
+CMakeLists.txt text
+*.md text
+*.yml text
+*.yaml text
+*.csv text
+*.txt text
+
+# Windows 脚本保持 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 二进制文件不做行尾转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.db binary
+*.sqlite binary

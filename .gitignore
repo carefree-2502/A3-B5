@@ -1,0 +1,97 @@
+# ==========================================
+# 构建目录与 CMake / 编译产物
+# ==========================================
+build/
+*/build/
+out/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+install_manifest.txt
+CTestTestfile.cmake
+Testing/
+compile_commands.json
+*_autogen/
+
+# 编译中间件与二进制可执行文件
+*.o
+*.obj
+*.d
+*.dep
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+*.out
+*.app
+*.pdb
+*.ilk
+*.exp
+*.idb
+
+# ==========================================
+# Qt / Qt Creator 生成物与个人配置
+# ==========================================
+*.user
+*.user.*
+*.pro.user*
+*.qmake.stash
+*.autosave
+moc_*.cpp
+moc_*.h
+ui_*.h
+qrc_*.cpp
+
+# ==========================================
+# 运行时数据库、日志与临时调试文件
+# ==========================================
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+*.tmp
+*.bak
+
+# ==========================================
+# AI 助手本地配置与工作目录
+# ==========================================
+.codex/
+.claude/
+.gemini/
+.cursor/
+.windsurf/
+.agent/
+.agents/
+
+# ==========================================
+# IDE / 编辑器与操作系统杂项
+# ==========================================
+.vscode/
+.vs/
+.idea/
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.suo
+*.opensdf
+*.sdf
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# ==========================================
+# 环境变量与敏感信息
+# ==========================================
+.env
+.env.*
+!.env.example
