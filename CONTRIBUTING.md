@@ -84,7 +84,7 @@ chore: add .gitignore and remove duplicate A3/README.md
 ## 模块边界与跨模块契约
 
 1. **单一权威文档**：根目录 [README.md](README.md) 是 A3 规格的唯一权威文档，不在 `A3/` 下保留重复副本。
-2. **禁止重复造轮子或私改公共类型**：四位成员直接 `#include` [README.md 第 8 节](README.md#8-附录共用类型和接口) 规定的公共头文件（`A3/model/customer.hpp`、`A3/model/record.hpp`、`A3/model/window.hpp`、`A3/model/waiting_queue.hpp`），不得在各自模块另写同名结构体或私自更改字段名、枚举值与参数类型。
+2. **禁止重复造轮子或私改公共类型**：四位成员直接 `#include` [README.md 第 8 节](README.md#8-附录共用类型和接口) 规定的公共头文件（`A3/model/customer.hpp`、`A3/model/record.hpp`、`A3/model/window.hpp`、`A3/model/member2_waiting_queue.hpp`），不得在各自模块另写同名结构体或私自更改字段名、枚举值与参数类型。
 3. **跨模块入口先对齐再写**：例如成员 4 向成员 1 提供的数据库连接与主窗口入口、成员 3 向主窗口交付 `ServiceRecord` 列表的接口签名，需先在 Issue 或 [README.md](README.md) 中确定后再集成。
 4. **临时桩代码不入库**：独立调试用的假数据、临时数据库文件（`*.db`）和临时替代实现不得随正式 PR 提交或参与主工程链接。
 
@@ -100,7 +100,7 @@ chore: add .gitignore and remove duplicate A3/README.md
 
 - **文件编码与行尾**：源码、头文件、CMake、CSV 与 Markdown 统一使用 **UTF-8（无 BOM）** 与 LF 行尾（已通过 [.gitattributes](.gitattributes) 约束），避免中文字符串在 Windows 多编译器间乱码。
 - **格式与缩进**：遵循根目录 [.clang-format](.clang-format)（4 空格缩进、不用 Tab、行尾无空白、文件末尾保留单一换行、`Attach` 花括号风格、指针左靠齐 `Node*`）。
-- **头文件与命名**：非占位头文件统一使用 `#pragma once`，公共模型放在 `namespace a3` 中；类型使用 `PascalCase`，结构体字段与函数使用 `camelCase`，类私有成员可使用尾随下划线（如 `nextTicketNumber_`），参考 [A3/model/waiting_queue.hpp](A3/model/waiting_queue.hpp) 与 [A3/ui/waiting_queue_panel.cpp](A3/ui/waiting_queue_panel.cpp)。
+- **头文件与命名**：非占位头文件统一使用 `#pragma once`，公共模型放在 `namespace a3` 中；类型使用 `PascalCase`，结构体字段与函数使用 `camelCase`，类私有成员可使用尾随下划线（如 `nextTicketNumber_`），参考 [A3/model/member2_waiting_queue.hpp](A3/model/member2_waiting_queue.hpp) 与 [A3/ui/member2_waiting_queue_panel.cpp](A3/ui/member2_waiting_queue_panel.cpp)。
 - **注释规范**：注释使用**简体中文**（禁止使用繁体专用字，也不要写大段纯英文说明性注释），`//` 后留一个空格；优先说明设计意图、边界约束或业务规则（如同一分钟事件顺序、事务回滚原因），避免重复翻译代码字面意思。以上规则由 [style_gate.py](tools/gates/style_gate.py) 自动检查。
 
 ### 禁止提交的文件（[.gitignore](.gitignore)）
@@ -124,12 +124,12 @@ python -X utf8 -m unittest tools/gates/test_style_gate.py -v
 python -X utf8 tools/ci/run_cpp_checks.py --mode standalone
 ```
 
-- **无 Qt 依赖的纯 C++ 模块**（如队列、有序事件链表、统计与校验、B5 求解器）：参考 [A3/tests/test_waiting_queue.cpp](A3/tests/test_waiting_queue.cpp) 编写独立自测；也可直接用相对路径手动编译运行：
+- **无 Qt 依赖的纯 C++ 模块**（如队列、有序事件链表、统计与校验、B5 求解器）：参考 [A3/tests/member2_test_waiting_queue.cpp](A3/tests/member2_test_waiting_queue.cpp) 编写独立自测；也可直接用相对路径手动编译运行：
 
 ```bash
 mkdir -p build
-g++ -std=c++17 -Wall -Wextra -Wpedantic -I A3/model A3/tests/test_waiting_queue.cpp A3/model/waiting_queue.cpp -o build/test_waiting_queue.exe
-./build/test_waiting_queue.exe
+g++ -std=c++17 -Wall -Wextra -Wpedantic -I A3/model A3/tests/member2_test_waiting_queue.cpp A3/model/member2_waiting_queue.cpp -o build/member2_test_waiting_queue.exe
+./build/member2_test_waiting_queue.exe
 ```
 
 - **Qt / 完整工程集成改动**：接入 `A3/CMakeLists.txt` 后，可使用 `python -X utf8 tools/ci/run_cpp_checks.py --mode qt-cmake` 或在 Qt Creator 中完成干净配置与编译；涉及业务流程或数据库事务改动时，对照 [README.md 第 6 节](README.md#6-csv-样例和验收结果) 手工回归关键场景（如 `001–005` 固定样例平均逗留时间 `3.67` 与 `14.50` 分钟、覆盖取消/回滚）。

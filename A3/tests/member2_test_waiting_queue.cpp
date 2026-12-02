@@ -1,12 +1,12 @@
 // 成员 2 自测：不依赖 Qt，也不依赖成员 3、4 的实现。
 // 构建（仓库根目录，MinGW）：
 //   g++ -std=c++17 -Wall -Wextra -Wpedantic -I A3/model ^
-//       A3/tests/test_waiting_queue.cpp A3/model/waiting_queue.cpp ^
-//       -o A3/tests/test_waiting_queue.exe
+//       A3/tests/member2_test_waiting_queue.cpp A3/model/member2_waiting_queue.cpp ^
+//       -o A3/tests/member2_test_waiting_queue.exe
 // 运行：
-//   A3/tests/test_waiting_queue.exe
+//   A3/tests/member2_test_waiting_queue.exe
 
-#include "waiting_queue.hpp"
+#include "member2_waiting_queue.hpp"
 
 #include <cstdlib>
 #include <iostream>

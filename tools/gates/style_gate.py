@@ -60,8 +60,8 @@ _CODE_HINT = re.compile(r"[=|{}\[\]()<>→←/\\_.:;`\"*+@#$%^&~0-9-]")
 
 # 必须手写链表节点的模块文件（禁止使用 STL/Qt 现成队列或有序关联容器）
 _MANUAL_DS_FILES = (
-    "A3/model/waiting_queue.hpp",
-    "A3/model/waiting_queue.cpp",
+    "A3/model/member2_waiting_queue.hpp",
+    "A3/model/member2_waiting_queue.cpp",
     "A3/model/event_list.hpp",
     "A3/model/event_list.cpp",
 )
