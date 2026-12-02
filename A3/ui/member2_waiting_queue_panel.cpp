@@ -1,4 +1,4 @@
-#include "waiting_queue_panel.hpp"
+#include "member2_waiting_queue_panel.hpp"
 
 #include <QAbstractItemView>
 #include <QGroupBox>

@@ -31,8 +31,8 @@ _STANDALONE_SUITES: list[dict[str, object]] = [
     {
         "name": "A3 成员 2 队列自测 (WaitingQueue)",
         "sources": [
-            "A3/tests/test_waiting_queue.cpp",
-            "A3/model/waiting_queue.cpp",
+            "A3/tests/member2_test_waiting_queue.cpp",
+            "A3/model/member2_waiting_queue.cpp",
         ],
         "includes": ["A3/model"],
     },

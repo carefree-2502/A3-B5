@@ -86,7 +86,7 @@ class StyleGateTests(unittest.TestCase):
             "// 手写队列\n"
             "std::queue<int> q;\n"
         )
-        issues = self._check_text("A3/model/waiting_queue.cpp", bad_code)
+        issues = self._check_text("A3/model/member2_waiting_queue.cpp", bad_code)
         self.assertTrue(any(item["code"] == "forbidden_container" for item in issues))
 
         good_comment = (
