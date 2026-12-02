@@ -3,6 +3,7 @@
 #include "../model/window.hpp"
 
 #include <charconv>
+#include <cmath>
 #include <istream>
 #include <random>
 #include <string_view>
@@ -19,14 +20,18 @@ std::string_view trim(std::string_view value) {
     return value.substr(first, value.find_last_not_of(" \t\r\n") - first + 1);
 }
 
-bool parseInt(std::string_view field, int& value) {
+bool parseMinutes(std::string_view field, double& value) {
     field = trim(field);
     if (field.empty()) {
         return false;
     }
+    const auto decimalPoint = field.find('.');
+    if (decimalPoint != std::string_view::npos && field.size() - decimalPoint - 1 > 2) {
+        return false;
+    }
     const auto end = field.data() + field.size();
-    const auto result = std::from_chars(field.data(), end, value);
-    return result.ec == std::errc{} && result.ptr == end;
+    const auto result = std::from_chars(field.data(), end, value, std::chars_format::fixed);
+    return result.ec == std::errc{} && result.ptr == end && std::isfinite(value);
 }
 
 // 每行一位客户，允许引号内包含逗号，两个连续引号表示一个引号。
@@ -73,19 +78,21 @@ bool splitCsvLine(std::string_view line, std::vector<std::string>& fields) {
 bool validateCustomer(const Customer& customer, std::string& error) {
     if (trim(customer.name).empty()) {
         error = "姓名（name）不能为空";
-    } else if (customer.arrivalMinute < 0 ||
+    } else if (!std::isfinite(customer.arrivalMinute) || customer.arrivalMinute < 0 ||
                customer.arrivalMinute >= SimulationConfig::businessMinutes) {
-        error = "到达时间（arrival_minute）须为 0 至 719 分钟";
+        error = "到达时间（arrival_minute）须在 0 至 719.99 分钟之间";
+    } else if (!isOnSimulationTick(customer.arrivalMinute)) {
+        error = "到达时间（arrival_minute）最多保留两位小数";
     } else if (customer.serviceType != ServiceType::General &&
                customer.serviceType != ServiceType::Special) {
         error = "业务类型（service_type）须为 general 或 special";
     } else if (customer.fixedServiceMinutes.has_value() &&
-               (*customer.fixedServiceMinutes < 1 ||
-                *customer.fixedServiceMinutes >
-                    (customer.serviceType == ServiceType::General ? 5 : 15))) {
+               !isValidServiceDuration(customer.serviceType, *customer.fixedServiceMinutes)) {
         error = customer.serviceType == ServiceType::General
                     ? "一般业务办理时长（service_minutes）须为 1 至 5 分钟"
                     : "特殊业务办理时长（service_minutes）须为 1 至 15 分钟";
+    } else if (customer.fixedServiceMinutes && !isOnSimulationTick(*customer.fixedServiceMinutes)) {
+        error = "办理时长（service_minutes）最多保留两位小数";
     } else {
         error.clear();
     }
@@ -121,8 +128,8 @@ bool importCustomersCsv(std::istream& input, std::vector<Customer>& customers, s
         }
         Customer customer;
         customer.name = trim(fields[0]);
-        if (!parseInt(fields[1], customer.arrivalMinute)) {
-            error = prefix + "到达时间（arrival_minute）须为整数";
+        if (!parseMinutes(fields[1], customer.arrivalMinute)) {
+            error = prefix + "到达时间（arrival_minute）须为数字，最多两位小数";
             return false;
         }
         const auto type = trim(fields[2]);
@@ -133,9 +140,9 @@ bool importCustomersCsv(std::istream& input, std::vector<Customer>& customers, s
             return false;
         }
         if (columnCount == fixedHeader.size()) {
-            int minutes = 0;
-            if (!parseInt(fields[3], minutes)) {
-                error = prefix + "办理时长（service_minutes）须为整数";
+            double minutes = 0;
+            if (!parseMinutes(fields[3], minutes)) {
+                error = prefix + "办理时长（service_minutes）须为数字，最多两位小数";
                 return false;
             }
             customer.fixedServiceMinutes = minutes;
@@ -161,14 +168,16 @@ bool generateCustomers(int count, std::vector<Customer>& customers, std::string&
         return false;
     }
     std::mt19937 random(std::random_device{}());
-    std::uniform_int_distribution<int> arrival(0, SimulationConfig::businessMinutes - 1);
+    std::uniform_int_distribution<int> arrival(
+        0, SimulationConfig::businessMinutes * SimulationConfig::timeTicksPerMinute - 1);
     std::bernoulli_distribution special;
     std::vector<Customer> generated;
     generated.reserve(static_cast<std::size_t>(count));
     for (int i = 0; i < count; ++i) {
         Customer customer;
         customer.name = "示例客户 " + std::to_string(i + 1);
-        customer.arrivalMinute = arrival(random);
+        customer.arrivalMinute =
+            static_cast<double>(arrival(random)) / SimulationConfig::timeTicksPerMinute;
         customer.serviceType = special(random) ? ServiceType::Special : ServiceType::General;
         if (!validateCustomer(customer, error)) {
             return false;

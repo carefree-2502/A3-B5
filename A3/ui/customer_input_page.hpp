@@ -7,6 +7,8 @@
 #include <vector>
 
 class QComboBox;
+class QDoubleSpinBox;
+class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
@@ -28,17 +30,23 @@ private:
     void saveCustomer(bool replaceSelected);
     void importCsv();
     void generateSample();
+    int selectedCustomerRow() const;
+    void clearForm();
     void loadSelectedCustomer();
+    void writeCustomerRow(int row);
     void refreshTable();
 
     std::vector<Customer> customers_;
     QLineEdit* name_;
-    QSpinBox* arrival_;
+    QDoubleSpinBox* arrival_;
     QComboBox* serviceType_;
-    QSpinBox* fixedMinutes_;
+    QDoubleSpinBox* fixedMinutes_;
     QSpinBox* sampleCount_;
     QTableWidget* table_;
+    QLabel* formHint_;
+    QPushButton* addButton_;
     QPushButton* updateButton_;
+    QPushButton* cancelEditButton_;
 };
 
 } // namespace a3
