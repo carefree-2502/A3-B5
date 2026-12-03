@@ -5,7 +5,6 @@
 #include "../model/window.hpp"
 
 #include <QComboBox>
-#include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileDialog>
 #include <QFormLayout>
@@ -15,7 +14,6 @@
 #include <QItemSelectionModel>
 #include <QLabel>
 #include <QLineEdit>
-#include <QLocale>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
@@ -23,7 +21,6 @@
 #include <QTime>
 #include <QVBoxLayout>
 
-#include <cmath>
 #include <sstream>
 #include <utility>
 
@@ -32,9 +29,9 @@ namespace a3 {
 CustomerInputPage::CustomerInputPage(QWidget* parent)
     : QWidget(parent),
       name_(new QLineEdit(this)),
-      arrival_(new QDoubleSpinBox(this)),
+      arrival_(new QSpinBox(this)),
       serviceType_(new QComboBox(this)),
-      fixedMinutes_(new QDoubleSpinBox(this)),
+      fixedMinutes_(new QSpinBox(this)),
       sampleCount_(new QSpinBox(this)),
       table_(new QTableWidget(0, 4, this)),
       formHint_(memberPageLabel(QStringLiteral("填写资料后添加客户。"), "Muted")),
@@ -44,17 +41,11 @@ CustomerInputPage::CustomerInputPage(QWidget* parent)
     applyMemberPageStyle(*this);
     name_->setPlaceholderText(QStringLiteral("输入客户姓名"));
     arrival_->setObjectName(QStringLiteral("arrivalMinute"));
-    arrival_->setLocale(QLocale::c());
-    arrival_->setDecimals(2);
-    arrival_->setRange(0, SimulationConfig::businessMinutes -
-                              1.0 / SimulationConfig::timeTicksPerMinute);
-    arrival_->setSingleStep(0.5);
+    arrival_->setRange(0, SimulationConfig::businessMinutes - 1);
     arrival_->setSuffix(QStringLiteral(" 分钟"));
     serviceType_->addItem(QStringLiteral("一般"), static_cast<int>(ServiceType::General));
     serviceType_->addItem(QStringLiteral("特殊"), static_cast<int>(ServiceType::Special));
     fixedMinutes_->setObjectName(QStringLiteral("fixedServiceMinutes"));
-    fixedMinutes_->setLocale(QLocale::c());
-    fixedMinutes_->setDecimals(2);
     fixedMinutes_->setRange(0, 15);
     fixedMinutes_->setSpecialValueText(QStringLiteral("未指定"));
     sampleCount_->setRange(1, 10000);
@@ -132,7 +123,7 @@ CustomerInputPage::CustomerInputPage(QWidget* parent)
     layout->setSpacing(10);
     layout->addWidget(memberPageLabel(QStringLiteral("客户录入"), "PageTitle"));
     layout->addWidget(memberPageLabel(
-        QStringLiteral("到达时间可输入小数，例如 7.5 分钟表示 08:07:30"), "Muted"));
+        QStringLiteral("到达时间以整数分钟填写，例如 7 分钟表示 08:07。"), "Muted"));
     layout->addLayout(content, 1);
 
     updateButton_->hide();
@@ -282,11 +273,9 @@ void CustomerInputPage::writeCustomerRow(int row) {
                               ? QStringLiteral("%1 分钟").arg(*customer.fixedServiceMinutes)
                               : QStringLiteral("—");
     const auto arrivalTime = QTime(SimulationConfig::openingHour, 0)
-                                 .addMSecs(std::lround(customer.arrivalMinute * 60000));
-    const auto timeFormat = arrivalTime.msec() != 0 ? QStringLiteral("HH:mm:ss.z")
-                                                    : QStringLiteral("HH:mm:ss");
+                                 .addSecs(customer.arrivalMinute * 60);
     const QString values[] = {QString::fromStdString(customer.name),
-                              arrivalTime.toString(timeFormat), type, duration};
+                              arrivalTime.toString(QStringLiteral("HH:mm")), type, duration};
     for (int column = 0; column < table_->columnCount(); ++column) {
         if (auto* item = table_->item(row, column)) {
             item->setText(values[column]);

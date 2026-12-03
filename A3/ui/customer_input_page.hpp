@@ -7,7 +7,6 @@
 #include <vector>
 
 class QComboBox;
-class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -38,9 +37,9 @@ private:
 
     std::vector<Customer> customers_;
     QLineEdit* name_;
-    QDoubleSpinBox* arrival_;
+    QSpinBox* arrival_;
     QComboBox* serviceType_;
-    QDoubleSpinBox* fixedMinutes_;
+    QSpinBox* fixedMinutes_;
     QSpinBox* sampleCount_;
     QTableWidget* table_;
     QLabel* formHint_;

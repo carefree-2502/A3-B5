@@ -67,11 +67,11 @@ inline void applyMemberPageStyle(QWidget& page) {
         QLabel#PageTitle { color: #142d50; font-size: 27px; font-weight: bold; }
         QLabel#SectionTitle { color: #142d50; font-size: 17px; font-weight: bold; }
         QLabel#Muted { color: #4e627e; }
-        QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {
+        QLineEdit, QComboBox, QSpinBox {
             color: #142d50; background: #f8fafd; border: 1px solid #cbd8e8;
             border-radius: 7px; padding: 6px 9px; min-height: 24px;
         }
-        QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {
+        QLineEdit:focus, QComboBox:focus, QSpinBox:focus {
             border-color: #2460bc; }
         QComboBox QAbstractItemView { background: white; color: #142d50;
             selection-background-color: #dbeaff; selection-color: #15385f; }
