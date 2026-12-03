@@ -24,8 +24,6 @@ AccountFlow::AccountFlow(const QSqlDatabase& database, MainWindowFactory createM
       password_(new QLineEdit(loginWindow_.get())) {
     loginWindow_->setWindowTitle(QStringLiteral("银行业务模拟 · 登录"));
     applyMemberPageStyle(*loginWindow_);
-    loginWindow_->resize(760, 440);
-    loginWindow_->setMinimumSize(690, 390);
     username_->setPlaceholderText(QStringLiteral("输入用户名"));
     password_->setPlaceholderText(QStringLiteral("输入密码"));
     password_->setEchoMode(QLineEdit::Password);
@@ -70,6 +68,7 @@ AccountFlow::AccountFlow(const QSqlDatabase& database, MainWindowFactory createM
     layout->setSpacing(16);
     layout->addWidget(brand, 4);
     layout->addWidget(card, 5);
+    resizeMemberWindow(*loginWindow_, memberWindowSize);
 
     connect(login, &QPushButton::clicked, this, &AccountFlow::signIn);
     connect(password_, &QLineEdit::returnPressed, this, &AccountFlow::signIn);
@@ -97,7 +96,6 @@ bool AccountFlow::start(QString& error) {
 void AccountFlow::showRegistration() {
     QDialog dialog(loginWindow_.get());
     dialog.setWindowTitle(QStringLiteral("注册账号"));
-    dialog.setMinimumWidth(370);
     auto* username = new QLineEdit(username_->text(), &dialog);
     auto* password = new QLineEdit(&dialog);
     auto* confirmation = new QLineEdit(&dialog);
@@ -117,6 +115,7 @@ void AccountFlow::showRegistration() {
     form->addRow(QStringLiteral("确认密码"), confirmation);
     form->addRow(buttons);
     applyMemberPageStyle(dialog);
+    resizeMemberWindow(dialog, QSize(400, 340));
 
     connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
         QString error;

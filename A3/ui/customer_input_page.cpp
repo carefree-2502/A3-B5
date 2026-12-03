@@ -204,6 +204,7 @@ void CustomerInputPage::importCsv() {
     picker.setLabelText(QFileDialog::Accept, QStringLiteral("导入"));
     picker.setLabelText(QFileDialog::Reject, QStringLiteral("取消"));
     applyMemberPageStyle(picker);
+    resizeMemberWindow(picker, QSize(720, 480));
     if (picker.exec() != QDialog::Accepted || picker.selectedFiles().isEmpty()) {
         return;
     }

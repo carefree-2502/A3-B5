@@ -8,10 +8,21 @@
 #include <QMessageBox>
 #include <QPalette>
 #include <QPushButton>
+#include <QScreen>
 #include <QVBoxLayout>
 #include <QWidget>
 
 namespace a3 {
+
+inline constexpr QSize memberWindowSize{1040, 680};
+
+inline void resizeMemberWindow(QWidget& window, const QSize& preferredSize) {
+    window.ensurePolished();
+    const auto* screen = window.parentWidget() ? window.parentWidget()->screen() : window.screen();
+    const QSize available = screen ? screen->availableGeometry().size() - QSize(48, 48)
+                                   : preferredSize;
+    window.resize(preferredSize.boundedTo(available).expandedTo(window.minimumSizeHint()));
+}
 
 inline QLabel* memberPageLabel(const QString& text, const char* role) {
     auto* label = new QLabel(text);
@@ -122,8 +133,9 @@ inline void showMemberMessage(QWidget* parent, QMessageBox::Icon icon,
     auto* heading = new QHBoxLayout;
     heading->setSpacing(12);
     heading->addWidget(mark);
-    heading->addWidget(memberPageLabel(title, "MessageTitle"));
-    heading->addStretch();
+    auto* titleLabel = memberPageLabel(title, "MessageTitle");
+    titleLabel->setWordWrap(true);
+    heading->addWidget(titleLabel, 1);
     heading->addWidget(close, 0, Qt::AlignTop);
     content->addLayout(heading);
 
@@ -140,9 +152,24 @@ inline void showMemberMessage(QWidget* parent, QMessageBox::Icon icon,
     auto* layout = new QVBoxLayout(&message);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(card);
-    message.setFixedWidth(390);
     applyMemberPageStyle(message);
     message.setObjectName(QStringLiteral("MemberMessage"));
+    message.ensurePolished();
+    titleLabel->ensurePolished();
+    body->ensurePolished();
+    // 短提示保持紧凑，较长的内容换行显示。
+    const int headingWidth = titleLabel->sizeHint().width() + mark->width() + close->width() +
+                             2 * heading->spacing();
+    const int textWidth = body->fontMetrics().horizontalAdvance(text);
+    const auto margins = content->contentsMargins();
+    const int preferredWidth = qBound(300, qMax(headingWidth, textWidth) +
+                                               margins.left() + margins.right(), 440);
+    const auto* screen = parent ? parent->screen() : message.screen();
+    const int width = screen ? qMin(preferredWidth, screen->availableGeometry().width() - 48)
+                             : preferredWidth;
+    message.setFixedWidth(qMax(width, message.minimumSizeHint().width()));
+    message.resize(message.width(), qMax(message.minimumSizeHint().height(),
+                                        layout->totalHeightForWidth(message.width())));
     QObject::connect(close, &QPushButton::clicked, &message, &QDialog::reject);
     QObject::connect(confirm, &QPushButton::clicked, &message, &QDialog::accept);
     confirm->setFocus();
