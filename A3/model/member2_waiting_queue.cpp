@@ -14,6 +14,51 @@ WaitingQueue::~WaitingQueue() {
     clear();
 }
 
+WaitingQueue::WaitingQueue(const WaitingQueue& other)
+    : nextTicketNumber_(other.nextTicketNumber_) {
+    auto copyNodes = [](const Node* source, Node*& head, Node*& tail) {
+        try {
+            for (; source != nullptr; source = source->next) {
+                Node* node = new Node{source->data, nullptr};
+                if (tail != nullptr) {
+                    tail->next = node;
+                } else {
+                    head = node;
+                }
+                tail = node;
+            }
+        } catch (...) {
+            while (head != nullptr) {
+                Node* node = head;
+                head = node->next;
+                delete node;
+            }
+            tail = nullptr;
+            throw;
+        }
+    };
+
+    copyNodes(other.generalHead_, generalHead_, generalTail_);
+    try {
+        copyNodes(other.specialHead_, specialHead_, specialTail_);
+    } catch (...) {
+        clear();
+        throw;
+    }
+}
+
+WaitingQueue& WaitingQueue::operator=(const WaitingQueue& other) {
+    if (this != &other) {
+        WaitingQueue copy(other);
+        std::swap(generalHead_, copy.generalHead_);
+        std::swap(generalTail_, copy.generalTail_);
+        std::swap(specialHead_, copy.specialHead_);
+        std::swap(specialTail_, copy.specialTail_);
+        std::swap(nextTicketNumber_, copy.nextTicketNumber_);
+    }
+    return *this;
+}
+
 Customer WaitingQueue::enqueue(Customer customer) {
     customer.ticketNumber = nextTicketNumber_++;
 

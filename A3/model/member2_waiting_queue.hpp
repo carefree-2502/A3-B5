@@ -14,8 +14,8 @@ class WaitingQueue {
 public:
     WaitingQueue() = default;
     ~WaitingQueue();
-    WaitingQueue(const WaitingQueue&) = delete;
-    WaitingQueue& operator=(const WaitingQueue&) = delete;
+    WaitingQueue(const WaitingQueue& other);
+    WaitingQueue& operator=(const WaitingQueue& other);
 
     // 客户到达时调用一次：发放号码、按业务类型入队，返回带号码的副本。
     Customer enqueue(Customer customer);
