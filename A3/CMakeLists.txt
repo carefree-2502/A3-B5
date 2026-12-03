@@ -23,6 +23,8 @@ target_compile_options(a3_compile_options INTERFACE
 )
 
 add_library(a3_core STATIC
+    input/customer_input.cpp
+    input/customer_input.hpp
     model/member2_waiting_queue.cpp
     model/member2_waiting_queue.hpp
     model/customer.hpp
@@ -35,12 +37,25 @@ target_link_libraries(a3_core PUBLIC a3_compile_options)
 
 # Qt 组件库
 add_library(a3_qt_components STATIC
+    account/account_store.cpp
+    account/account_store.hpp
+    account/account_flow.cpp
+    account/account_flow.hpp
     ui/member2_waiting_queue_panel.cpp
     ui/member2_waiting_queue_panel.hpp
     records/database.cpp
     records/database.hpp
     records/customer_records.cpp
     records/customer_records.hpp
+    ui/account_page.cpp
+    ui/account_page.hpp
+    ui/customer_input_page.cpp
+    ui/customer_input_page.hpp
+    ui/member1_style.hpp
+    ui/records_statistics_page.cpp
+    ui/records_statistics_page.hpp
+    ui/main_window.cpp
+    ui/main_window.hpp
 )
 target_link_libraries(a3_qt_components
     PUBLIC
@@ -49,6 +64,9 @@ target_link_libraries(a3_qt_components
         Qt6::Sql
         Qt6::Network
 )
+
+add_executable(a3_bank app/main.cpp)
+target_link_libraries(a3_bank PRIVATE a3_qt_components)
 
 enable_testing()
 
@@ -63,3 +81,8 @@ add_test(NAME Member4CoreTests COMMAND test_member4_core)
 add_executable(test_records_db tests/test_records_db.cpp)
 target_link_libraries(test_records_db PRIVATE a3_qt_components)
 add_test(NAME RecordsDbTests COMMAND test_records_db)
+
+add_executable(test_records_ui tests/test_records_ui.cpp)
+target_link_libraries(test_records_ui PRIVATE a3_qt_components)
+add_test(NAME RecordsUiTests COMMAND test_records_ui)
+set_tests_properties(RecordsUiTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
