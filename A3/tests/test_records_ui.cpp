@@ -6,6 +6,7 @@
 #include "../ui/records_statistics_page.hpp"
 
 #include <QApplication>
+#include <QComboBox>
 #include <QDir>
 #include <QLabel>
 #include <QPixmap>
@@ -161,6 +162,31 @@ int main(int argc, char* argv[]) {
         QApplication::processEvents();
         CHECK(hasStatusContaining(page, QStringLiteral("未在 2026-12-01 找到取号编号 999")));
     }
+
+    // 回归验证：已有其他营业日记录时，空结果覆盖目标日期后应停留在目标日期并显示 0 条记录
+    CHECK(a3::replaceRecordsForDate(
+        db, "2026-12-02",
+        {makeRecord("2026-12-02", 1, "anon", a3::ServiceType::General, 0, 0, 5)}, err));
+    CHECK(a3::replaceRecordsForDate(
+        db, "2026-12-03",
+        {makeRecord("2026-12-03", 1, "tomori", a3::ServiceType::Special, 2, 2, 12)}, err));
+    page->refreshDates(QStringLiteral("2026-12-03"));
+    QApplication::processEvents();
+
+    auto* dateCombo = page->findChild<QComboBox*>();
+    CHECK(dateCombo != nullptr && dateCombo->currentText() == QStringLiteral("2026-12-03"));
+    CHECK(table != nullptr && table->rowCount() == 1);
+
+    CHECK(a3::replaceRecordsForDate(db, "2026-12-03", {}, err));
+    CHECK(page->saveSimulationResults("2026-12-03", {}));
+    QApplication::processEvents();
+
+    CHECK(dateCombo != nullptr && dateCombo->currentText() == QStringLiteral("2026-12-03"));
+    CHECK(dateCombo != nullptr && dateCombo->findText(QStringLiteral("2026-12-02")) >= 0);
+    CHECK(table != nullptr && table->rowCount() == 0);
+    CHECK(hasLabelText(page, QStringLiteral("0 人")));
+    CHECK(hasLabelText(page, QStringLiteral("—")));
+    CHECK(hasStatusContaining(page, QStringLiteral("已保存 2026-12-03 的 0 条记录")));
 
     if (g_failures == 0) {
         std::cout << "ALL RECORDS UI TESTS PASSED\n";

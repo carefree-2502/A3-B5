@@ -189,6 +189,7 @@ void RecordsStatisticsPage::refreshDates(const QString& preferredDate) {
         return;
     }
 
+    const QString trimmedPreferred = preferredDate.trimmed();
     {
         // 批量重建下拉项时屏蔽信号，避免每加一项就触发一次查询。
         const QSignalBlocker blocker(dateCombo_);
@@ -196,11 +197,17 @@ void RecordsStatisticsPage::refreshDates(const QString& preferredDate) {
         for (const std::string& date : dates) {
             dateCombo_->addItem(QString::fromStdString(date));
         }
-        if (!preferredDate.isEmpty()) {
-            const int idx = dateCombo_->findText(preferredDate);
-            if (idx >= 0) {
-                dateCombo_->setCurrentIndex(idx);
+        if (!trimmedPreferred.isEmpty()) {
+            int idx = dateCombo_->findText(trimmedPreferred);
+            if (idx < 0) {
+                // 空结果覆盖后当天在库中已无记录，仍应停留在目标日期，避免误跳到其他营业日。
+                idx = 0;
+                while (idx < dateCombo_->count() && dateCombo_->itemText(idx) > trimmedPreferred) {
+                    ++idx;
+                }
+                dateCombo_->insertItem(idx, trimmedPreferred);
             }
+            dateCombo_->setCurrentIndex(idx);
         }
     }
 
