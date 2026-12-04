@@ -30,6 +30,10 @@ add_library(a3_core STATIC
     model/customer.hpp
     model/record.hpp
     model/window.hpp
+    model/event_list.cpp
+    model/event_list.hpp
+    simulation/bank_simulation.cpp
+    simulation/bank_simulation.hpp
     statistics/daily_statistics.cpp
     statistics/daily_statistics.hpp
 )
@@ -73,6 +77,10 @@ enable_testing()
 add_executable(member2_test_waiting_queue tests/member2_test_waiting_queue.cpp)
 target_link_libraries(member2_test_waiting_queue PRIVATE a3_core)
 add_test(NAME WaitingQueueTests COMMAND member2_test_waiting_queue)
+
+add_executable(member3_test_simulation tests/member3_test_simulation.cpp)
+target_link_libraries(member3_test_simulation PRIVATE a3_core)
+add_test(NAME Member3SimulationTests COMMAND member3_test_simulation)
 
 add_executable(test_member4_core tests/test_member4_core.cpp)
 target_link_libraries(test_member4_core PRIVATE a3_core)

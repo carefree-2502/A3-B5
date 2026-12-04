@@ -37,6 +37,16 @@ _STANDALONE_SUITES: list[dict[str, object]] = [
         "includes": ["A3/model"],
     },
     {
+        "name": "A3 成员 3 模拟推进自测 (EventList/BankSimulation)",
+        "sources": [
+            "A3/tests/member3_test_simulation.cpp",
+            "A3/simulation/bank_simulation.cpp",
+            "A3/model/event_list.cpp",
+            "A3/model/member2_waiting_queue.cpp",
+        ],
+        "includes": ["A3/model", "A3"],
+    },
+    {
         "name": "A3 成员 4 记录与统计自测 (DailyStatistics)",
         "sources": [
             "A3/tests/test_member4_core.cpp",
