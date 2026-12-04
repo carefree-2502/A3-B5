@@ -50,6 +50,7 @@ private:
     void applyLock(bool locked);
     void tick();
     void finishSimulation();
+    void abortSimulation(const std::string& error);
     void refreshClock();
     void refreshWindowTable();
     void refreshQueues();

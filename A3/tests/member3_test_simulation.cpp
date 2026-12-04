@@ -416,6 +416,11 @@ void testValidation() {
     CHECK(!acceptsRequest(makeRequest({makeCustomer("Early", -1, a3::ServiceType::General)})));
     CHECK(!acceptsRequest(makeRequest({makeCustomer("Late", 720, a3::ServiceType::General)})));
 
+    // 客户姓名不能为空或全为空白，防止绕过录入页直接传入无效姓名。
+    CHECK(!acceptsRequest(makeRequest({makeCustomer("", 0, a3::ServiceType::General, 2)})));
+    CHECK(!acceptsRequest(makeRequest({makeCustomer("   \t ", 0, a3::ServiceType::General, 2)})));
+    CHECK(!rejectReason(makeRequest({makeCustomer("", 0, a3::ServiceType::General, 2)})).empty());
+
     // 指定办理时长边界：一般 1、5 合法；0、6 非法。
     CHECK(acceptsRequest(makeRequest({makeCustomer("G1", 0, a3::ServiceType::General, 1)})));
     CHECK(acceptsRequest(makeRequest({makeCustomer("G5", 0, a3::ServiceType::General, 5)})));

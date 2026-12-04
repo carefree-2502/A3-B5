@@ -1,6 +1,7 @@
 #include "bank_simulation.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <utility>
 
@@ -41,6 +42,13 @@ std::string serviceTypeName(ServiceType serviceType) {
     return serviceType == ServiceType::Special ? "特殊业务" : "一般业务";
 }
 
+// 姓名不能为空或全为空白，与记录入库前的校验保持一致。
+bool isBlankName(const std::string& name) {
+    return std::all_of(name.begin(), name.end(), [](unsigned char character) {
+        return std::isspace(character) != 0;
+    });
+}
+
 // 把校验信息拼成「第 N 位客户（姓名）……」的格式，方便导入后直接定位出错行。
 std::string customerPrefix(std::size_t index, const Customer& customer) {
     return "第 " + std::to_string(static_cast<int>(index) + 1) + " 位客户（" + customer.name + "）";
@@ -65,6 +73,10 @@ bool validateSimulationRequest(const SimulationRequest& request, std::string& er
 
     for (std::size_t index = 0; index < request.customers.size(); ++index) {
         const Customer& customer = request.customers[index];
+        if (isBlankName(customer.name)) {
+            error = "第 " + std::to_string(static_cast<int>(index) + 1) + " 位客户的姓名不能为空。";
+            return false;
+        }
         // 08:00 开门到 19:59 之间才接受新客户，对应 0 至 719 分钟。
         if (customer.arrivalMinute < 0 ||
             customer.arrivalMinute >= SimulationConfig::businessMinutes) {
