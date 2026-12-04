@@ -173,6 +173,8 @@ A3 的代码和样例都放在 `A3/`。下表的路径以 `A3/` 为基准。
 | 成员 2 → 成员 3 | 叫到的客户和号码，或空结果。模拟页也可以读取两条队列的当前状态。 |
 | 成员 3 → 主窗口 → 成员 4 | 营业日和本次办理记录。查询和统计使用保存后的同一批记录。 |
 
+成员 3 的交付入口是 [`A3/ui/bank_simulation_page.hpp`](A3/ui/bank_simulation_page.hpp) 中的 `BankSimulationPage`：模拟结束后页面发出 `saveRequested()`，主窗口把 `result()` 里的营业日和 `std::vector<ServiceRecord>` 交给 [`RecordsStatisticsPage::saveSimulationResults`](A3/ui/records_statistics_page.hpp)；覆盖确认、校验和事务仍由成员 4 负责。另提供只展示该页面的独立演示目标 `member3_page_demo`（[`A3/tests/member3_page_demo.cpp`](A3/tests/member3_page_demo.cpp)），不参与主程序链接。
+
 独立调试时，成员 1 可以用空窗口跑登录流程，成员 2 可以手工造几条客户数据，成员 3 可以提供符合第 8 节接口的临时队列实现，成员 4 可以用手工构造的记录。各自使用临时数据和临时数据库文件，临时实现不能随正式代码一起链接。
 
 合并时先用两位客户走一遍完整流程。确认录入页的数据能传到模拟页，同一个取号编号能从队列查到办理记录。再用正式样例验收。

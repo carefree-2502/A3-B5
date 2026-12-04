@@ -53,6 +53,9 @@ public:
     // 最近一次处理完的时间点；尚未推进时为 0，表示 08:00 刚开门。
     int currentMinute() const { return currentMinute_; }
 
+    // 下一个有事件的时间点；事件链表为空时返回空，供界面在空档分钟只推进时钟。
+    std::optional<int> nextEventMinute() const { return events_.earliestMinute(); }
+
     const std::string& businessDate() const { return businessDate_; }
     const SimulationConfig& config() const { return config_; }
 

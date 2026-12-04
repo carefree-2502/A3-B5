@@ -3,11 +3,14 @@
 #include "../account/account_flow.hpp"
 #include "../records/database.hpp"
 #include "../ui/account_page.hpp"
+#include "../ui/bank_simulation_page.hpp"
 #include "../ui/customer_input_page.hpp"
 #include "../ui/main_window.hpp"
+#include "../ui/records_statistics_page.hpp"
 
 #include <QApplication>
 #include <QMessageBox>
+#include <QObject>
 #include <QString>
 
 #include <cstdlib>
@@ -30,8 +33,27 @@ int main(int argc, char* argv[]) {
         database,
         [database](std::unique_ptr<a3::AccountPage> accountPage) -> std::unique_ptr<QWidget> {
             auto* inputPage = new a3::CustomerInputPage();
-            a3::MainWindow::Pages pages{inputPage, nullptr, accountPage.release()};
-            return std::make_unique<a3::MainWindow>(database, pages);
+            auto* simulationPage = new a3::BankSimulationPage();
+            a3::MainWindow::Pages pages{inputPage, simulationPage, accountPage.release()};
+            auto window = std::make_unique<a3::MainWindow>(database, pages);
+
+            // 客户录入页的列表变化时同步给模拟页；模拟页请求保存时把营业日与记录交给记录与统计页。
+            a3::MainWindow* windowPointer = window.get();
+            QObject::connect(inputPage, &a3::CustomerInputPage::customersChanged, simulationPage,
+                             [inputPage, simulationPage]() {
+                                 simulationPage->setCustomers(inputPage->customers());
+                             });
+            simulationPage->setCustomers(inputPage->customers());
+            QObject::connect(simulationPage, &a3::BankSimulationPage::saveRequested, windowPointer,
+                             [windowPointer, simulationPage]() {
+                                 if (!simulationPage->hasResult()) {
+                                     return;
+                                 }
+                                 const a3::SimulationResult& result = simulationPage->result();
+                                 windowPointer->recordsPage()->saveSimulationResults(
+                                     result.businessDate, result.records);
+                             });
+            return window;
         });
 
     QString flowError;
