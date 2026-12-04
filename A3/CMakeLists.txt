@@ -30,6 +30,10 @@ add_library(a3_core STATIC
     model/customer.hpp
     model/record.hpp
     model/window.hpp
+    model/event_list.cpp
+    model/event_list.hpp
+    simulation/bank_simulation.cpp
+    simulation/bank_simulation.hpp
     statistics/daily_statistics.cpp
     statistics/daily_statistics.hpp
 )
@@ -43,6 +47,8 @@ add_library(a3_qt_components STATIC
     account/account_flow.hpp
     ui/member2_waiting_queue_panel.cpp
     ui/member2_waiting_queue_panel.hpp
+    ui/bank_simulation_page.cpp
+    ui/bank_simulation_page.hpp
     records/database.cpp
     records/database.hpp
     records/customer_records.cpp
@@ -74,6 +80,10 @@ add_executable(member2_test_waiting_queue tests/member2_test_waiting_queue.cpp)
 target_link_libraries(member2_test_waiting_queue PRIVATE a3_core)
 add_test(NAME WaitingQueueTests COMMAND member2_test_waiting_queue)
 
+add_executable(member3_test_simulation tests/member3_test_simulation.cpp)
+target_link_libraries(member3_test_simulation PRIVATE a3_core)
+add_test(NAME Member3SimulationTests COMMAND member3_test_simulation)
+
 add_executable(test_member4_core tests/test_member4_core.cpp)
 target_link_libraries(test_member4_core PRIVATE a3_core)
 add_test(NAME Member4CoreTests COMMAND test_member4_core)
@@ -86,3 +96,7 @@ add_executable(test_records_ui tests/test_records_ui.cpp)
 target_link_libraries(test_records_ui PRIVATE a3_qt_components)
 add_test(NAME RecordsUiTests COMMAND test_records_ui)
 set_tests_properties(RecordsUiTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# 成员 3 模拟页独立演示：单独展示模拟页，不参与 a3_bank 主程序链接
+add_executable(member3_page_demo tests/member3_page_demo.cpp)
+target_link_libraries(member3_page_demo PRIVATE a3_qt_components)
