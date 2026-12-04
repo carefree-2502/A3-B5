@@ -54,6 +54,16 @@ _STANDALONE_SUITES: list[dict[str, object]] = [
         ],
         "includes": ["A3/model", "A3"],
     },
+    {
+        "name": "B5 最佳任务分配求解器自测 (CostMatrix / AssignmentSolver)",
+        "sources": [
+            "B5/tests/test_b5_assignment.cpp",
+            "B5/input/cost_input.cpp",
+            "B5/solver/assignment_solver.cpp",
+            "B5/output/assignment_output.cpp",
+        ],
+        "includes": ["B5"],
+    },
 ]
 
 
