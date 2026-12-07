@@ -340,7 +340,8 @@ bool BankSimulationPage::startSimulation() {
     request.customers = customers_;
 
     std::string error;
-    if (!simulation_.prepare(request, error)) {
+    // 先校验再装载，避免输入不合法时把上一次已完成模拟的页面状态清空。
+    if (!validateSimulationRequest(request, error) || !simulation_.prepare(request, error)) {
         QMessageBox::warning(this, QStringLiteral("无法开始模拟"),
                              QString::fromStdString(error));
         return false;
@@ -411,8 +412,8 @@ void BankSimulationPage::tick() {
     std::string error;
     if (!simulation_.step(error)) {
         if (!error.empty()) {
-            QMessageBox::warning(this, QStringLiteral("模拟中断"),
-                                 QString::fromStdString(error));
+            abortSimulation(error);
+            return;
         }
         finishSimulation();
         return;
@@ -463,6 +464,28 @@ void BankSimulationPage::finishSimulation() {
             .arg(generalCount)
             .arg(specialCount));
     emit simulationFinished();
+}
+
+void BankSimulationPage::abortSimulation(const std::string& error) {
+    // 先停掉定时器再弹模态框，避免弹窗事件循环期间反复触发 tick() 重入。
+    if (timer_->isActive()) {
+        timer_->stop();
+    }
+
+    hasResult_ = false;
+    result_ = SimulationResult{};
+    saveButton_->setEnabled(false);
+    startButton_->setEnabled(true);
+    applyLock(false);
+
+    refreshClock();
+    refreshWindowTable();
+    refreshQueues();
+
+    const QString reason = QString::fromStdString(error);
+    statusLabel_->setText(
+        QStringLiteral("模拟中断：%1（结果未完成，不可保存）").arg(reason));
+    QMessageBox::warning(this, QStringLiteral("模拟中断"), reason);
 }
 
 void BankSimulationPage::applyLock(bool locked) {

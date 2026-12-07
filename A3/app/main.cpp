@@ -12,6 +12,7 @@
 #include <QMessageBox>
 #include <QObject>
 #include <QString>
+#include <QTabWidget>
 
 #include <cstdlib>
 #include <memory>
@@ -50,8 +51,12 @@ int main(int argc, char* argv[]) {
                                      return;
                                  }
                                  const a3::SimulationResult& result = simulationPage->result();
-                                 windowPointer->recordsPage()->saveSimulationResults(
-                                     result.businessDate, result.records);
+                                 if (windowPointer->recordsPage()->saveSimulationResults(
+                                         result.businessDate, result.records)) {
+                                     // 保存成功后切到记录与统计页，直接展示新保存的记录与统计结果。
+                                     windowPointer->tabWidget()->setCurrentWidget(
+                                         windowPointer->recordsPage());
+                                 }
                              });
             return window;
         });
