@@ -8,6 +8,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -70,6 +71,43 @@ void testCostMatrixOneDimensionalLayout() {
         threwOutOfRange = true;
     }
     CHECK(threwOutOfRange);
+
+    // 调整尺寸触发超限或溢出异常时，必须完整保留原 2x2 矩阵的维度和已填费用。
+    b5::CostMatrix guarded(2, 2, 0);
+    guarded.at(0, 0) = 10;
+    guarded.at(0, 1) = 20;
+    guarded.at(1, 0) = 30;
+    guarded.at(1, 1) = 40;
+
+    bool threwLengthError = false;
+    try {
+        const std::size_t tooMany = guarded.rawData().max_size() + 1;
+        guarded.resize(1, tooMany, 0);
+    } catch (const std::length_error&) {
+        threwLengthError = true;
+    } catch (const std::bad_alloc&) {
+        threwLengthError = true;
+    }
+    CHECK(threwLengthError);
+    CHECK(guarded.rows() == 2);
+    CHECK(guarded.cols() == 2);
+    CHECK(guarded.size() == 4);
+    CHECK(guarded.at(0, 0) == 10);
+    CHECK(guarded.at(0, 1) == 20);
+    CHECK(guarded.at(1, 0) == 30);
+    CHECK(guarded.at(1, 1) == 40);
+
+    bool threwOverflow = false;
+    try {
+        guarded.resize(std::numeric_limits<std::size_t>::max(), 2, 0);
+    } catch (const std::overflow_error&) {
+        threwOverflow = true;
+    }
+    CHECK(threwOverflow);
+    CHECK(guarded.rows() == 2);
+    CHECK(guarded.cols() == 2);
+    CHECK(guarded.at(0, 0) == 10);
+    CHECK(guarded.at(1, 1) == 40);
 }
 
 // 场景 2：验证官方 4x3 样例（B5/data/assignment.txt）的最优解与四种搜索策略精确节点数。
@@ -219,6 +257,10 @@ void testInputValidationAndInteractiveReader() {
         "2 2\n1 2.5\n3 4\n",        // 小数非法
         "2 2\n1 abc\n3 4\n",        // 非数字非法
         "2 2\n1 2\n3 4\n5\n",       // 多余数据
+        "2 2\n1\n2 3 4\n",          // 跨行拼凑：第一行缺列、第二行多列
+        "2 2 1\n2 3\n4 5\n",        // 首行附带多余数字
+        "2\n2\n1 2\n3 4\n",         // 首行缺少任务数 m
+        "2 2\n1 2 3\n4 5\n",        // 单行多列
     };
 
     for (const auto& raw : badInputs) {
@@ -227,6 +269,17 @@ void testInputValidationAndInteractiveReader() {
         std::string err;
         CHECK(!b5::readCostMatrix(in, m, err));
         CHECK(!err.empty());
+    }
+
+    // 允许矩阵末尾存在纯空白行
+    {
+        std::istringstream in("2 2\n4 1\n2 5\n\n   \n");
+        b5::CostMatrix m;
+        std::string err;
+        CHECK(b5::readCostMatrix(in, m, err));
+        CHECK(err.empty());
+        CHECK(m.rows() == 2 && m.cols() == 2);
+        CHECK(m.at(0, 0) == 4 && m.at(0, 1) == 1 && m.at(1, 0) == 2 && m.at(1, 1) == 5);
     }
 
     // 不存在的文件

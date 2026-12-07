@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace b5 {
@@ -16,15 +17,17 @@ public:
         resize(personCount, taskCount, initialValue);
     }
 
-    // 重新分配矩阵维度并填充初值，先做乘法溢出检查避免非法尺寸分配。
+    // 重新分配矩阵维度并填充初值：先检查乘法溢出并完成新存储分配，再更新维度以提供强异常安全保证。
     void resize(std::size_t personCount, std::size_t taskCount, int initialValue = 0) {
         if (personCount > 0 &&
             taskCount > std::numeric_limits<std::size_t>::max() / personCount) {
             throw std::overflow_error("费用矩阵尺寸溢出");
         }
+        const std::size_t totalSize = personCount * taskCount;
+        std::vector<int> newData(totalSize, initialValue);
+        data_ = std::move(newData);
         rows_ = personCount;
         cols_ = taskCount;
-        data_.assign(rows_ * cols_, initialValue);
     }
 
     std::size_t rows() const noexcept {

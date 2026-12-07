@@ -6,36 +6,18 @@
 #include <limits>
 #include <sstream>
 #include <string>
+#include <utility>
 
 namespace b5 {
 
 namespace {
 
-// 剥离行首可能附带的 UTF-8 BOM，避免交互首行解析失败。
+// 剥离行首可能附带的 UTF-8 BOM，避免首行解析失败。
 void stripUtf8Bom(std::string& text) {
     if (text.size() >= 3 && static_cast<unsigned char>(text[0]) == 0xEF &&
         static_cast<unsigned char>(text[1]) == 0xBB &&
         static_cast<unsigned char>(text[2]) == 0xBF) {
         text.erase(0, 3);
-    }
-}
-
-// 消费输入流开头可选的 UTF-8 BOM（兼容 BOM 后紧跟空白或数字的情况）。
-void consumeOptionalUtf8Bom(std::istream& in) {
-    if (in.peek() != 0xEF) {
-        return;
-    }
-    char bom[3] = {};
-    in.read(bom, 3);
-    const std::streamsize readCount = in.gcount();
-    if (readCount == 3 && static_cast<unsigned char>(bom[0]) == 0xEF &&
-        static_cast<unsigned char>(bom[1]) == 0xBB &&
-        static_cast<unsigned char>(bom[2]) == 0xBF) {
-        return;
-    }
-    in.clear();
-    for (std::streamsize i = readCount; i > 0; --i) {
-        in.putback(bom[i - 1]);
     }
 }
 
@@ -92,55 +74,99 @@ bool validateDimensions(long long n, long long m, std::string& errorMessage) {
     return true;
 }
 
+// 逐行解析首行维度：首行必须恰好包含人数 n 与任务数 m 两个整数，不允许缺失或附带多余项。
+bool parseHeaderLine(std::string headerLine,
+                     long long& n,
+                     long long& m,
+                     std::string& errorMessage) {
+    stripUtf8Bom(headerLine);
+    std::istringstream headerStream(headerLine);
+    std::string nToken;
+    std::string mToken;
+    std::string extra;
+    if (!(headerStream >> nToken >> mToken) || (headerStream >> extra)) {
+        errorMessage = "首行格式错误：首行必须恰好包含人数 n 和任务数 m 两个整数";
+        return false;
+    }
+    if (!parseStrictLongLong(nToken, n) || !parseStrictLongLong(mToken, m)) {
+        errorMessage = "人数 n 或任务数 m 不是合法整数";
+        return false;
+    }
+    return validateDimensions(n, m, errorMessage);
+}
+
+// 逐行解析单个人员的费用行：该行必须恰好包含 cols 项非负整数费用，禁止跨行拼凑。
+bool parseCostRowLine(const std::string& rowLine,
+                      std::size_t person,
+                      CostMatrix& matrix,
+                      std::string& errorMessage) {
+    std::istringstream rowStream(rowLine);
+    for (std::size_t task = 0; task < matrix.cols(); ++task) {
+        std::string token;
+        if (!(rowStream >> token)) {
+            errorMessage = "第 " + std::to_string(person + 1) + " 行（人员 " +
+                           std::to_string(person + 1) + "）仅提供了 " + std::to_string(task) +
+                           " 项费用，需要恰好 " + std::to_string(matrix.cols()) + " 项";
+            return false;
+        }
+        int cost = 0;
+        std::string reason;
+        if (!parseNonNegativeInt(token, cost, reason)) {
+            errorMessage = "第 " + std::to_string(person + 1) + " 行第 " +
+                           std::to_string(task + 1) + " 列数据非法：" + reason;
+            return false;
+        }
+        matrix.at(person, task) = cost;
+    }
+    std::string extraCell;
+    if (rowStream >> extraCell) {
+        errorMessage = "第 " + std::to_string(person + 1) + " 行（人员 " +
+                       std::to_string(person + 1) + "）输入的列数超过 " +
+                       std::to_string(matrix.cols()) + " 列（多余项 \"" + extraCell + "\"）";
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 bool readCostMatrix(std::istream& in, CostMatrix& out, std::string& errorMessage) {
     errorMessage.clear();
-    consumeOptionalUtf8Bom(in);
 
-    std::string nToken;
-    std::string mToken;
-    if (!(in >> nToken >> mToken)) {
+    std::string headerLine;
+    if (!std::getline(in, headerLine)) {
         errorMessage = "输入不完整：缺少人数 n 或任务数 m";
         return false;
     }
 
     long long n = 0;
     long long m = 0;
-    if (!parseStrictLongLong(nToken, n) || !parseStrictLongLong(mToken, m)) {
-        errorMessage = "人数 n 或任务数 m 不是合法整数";
-        return false;
-    }
-    if (!validateDimensions(n, m, errorMessage)) {
+    if (!parseHeaderLine(std::move(headerLine), n, m, errorMessage)) {
         return false;
     }
 
     CostMatrix matrix(static_cast<std::size_t>(n), static_cast<std::size_t>(m));
     for (std::size_t person = 0; person < matrix.rows(); ++person) {
-        for (std::size_t task = 0; task < matrix.cols(); ++task) {
-            std::string token;
-            if (!(in >> token)) {
-                errorMessage = "费用数据不完整：缺少第 " + std::to_string(person + 1) +
-                               " 行（人员 " + std::to_string(person + 1) + "）第 " +
-                               std::to_string(task + 1) + " 列（任务 " +
-                               std::to_string(task + 1) + "）的费用";
-                return false;
-            }
-            int cost = 0;
-            std::string reason;
-            if (!parseNonNegativeInt(token, cost, reason)) {
-                errorMessage = "第 " + std::to_string(person + 1) + " 行第 " +
-                               std::to_string(task + 1) + " 列数据非法：" + reason;
-                return false;
-            }
-            matrix.at(person, task) = cost;
+        std::string rowLine;
+        if (!std::getline(in, rowLine)) {
+            errorMessage = "费用数据不完整：缺少第 " + std::to_string(person + 1) +
+                           " 行（人员 " + std::to_string(person + 1) + "）的费用数据";
+            return false;
+        }
+        if (!parseCostRowLine(rowLine, person, matrix, errorMessage)) {
+            return false;
         }
     }
 
-    std::string extraToken;
-    if (in >> extraToken) {
-        errorMessage = "矩阵之后存在多余数据 \"" + extraToken + "\"，请检查行列数是否与 n、m 一致";
-        return false;
+    // 允许文件末尾有纯空白行，但出现任何非空白 token 视为多余数据。
+    std::string trailingLine;
+    while (std::getline(in, trailingLine)) {
+        std::istringstream trailingStream(trailingLine);
+        std::string extraToken;
+        if (trailingStream >> extraToken) {
+            errorMessage = "矩阵之后存在多余数据 \"" + extraToken + "\"，请检查行数是否与 n 一致";
+            return false;
+        }
     }
 
     out = std::move(matrix);
@@ -172,23 +198,10 @@ bool readCostMatrixInteractive(std::istream& in,
         errorMessage = "输入已提前结束";
         return false;
     }
-    stripUtf8Bom(headerLine);
-    std::istringstream headerStream(headerLine);
-    std::string nToken;
-    std::string mToken;
-    std::string extra;
-    if (!(headerStream >> nToken >> mToken) || (headerStream >> extra)) {
-        errorMessage = "首行格式错误，请输入恰好两个整数 n 和 m";
-        return false;
-    }
 
     long long n = 0;
     long long m = 0;
-    if (!parseStrictLongLong(nToken, n) || !parseStrictLongLong(mToken, m)) {
-        errorMessage = "人数 n 或任务数 m 不是合法整数";
-        return false;
-    }
-    if (!validateDimensions(n, m, errorMessage)) {
+    if (!parseHeaderLine(std::move(headerLine), n, m, errorMessage)) {
         return false;
     }
 
@@ -202,27 +215,7 @@ bool readCostMatrixInteractive(std::istream& in,
             errorMessage = "输入已提前结束：缺少人员 " + std::to_string(person + 1) + " 的费用行";
             return false;
         }
-        std::istringstream rowStream(rowLine);
-        for (std::size_t task = 0; task < parsed.cols(); ++task) {
-            std::string token;
-            if (!(rowStream >> token)) {
-                errorMessage = "人员 " + std::to_string(person + 1) + " 仅输入了 " +
-                               std::to_string(task) + " 项费用，需要 " + std::to_string(m) + " 项";
-                return false;
-            }
-            int cost = 0;
-            std::string reason;
-            if (!parseNonNegativeInt(token, cost, reason)) {
-                errorMessage = "人员 " + std::to_string(person + 1) + " 任务 " +
-                               std::to_string(task + 1) + " 数据非法：" + reason;
-                return false;
-            }
-            parsed.at(person, task) = cost;
-        }
-        std::string extraCell;
-        if (rowStream >> extraCell) {
-            errorMessage = "人员 " + std::to_string(person + 1) + " 输入的列数超过 " +
-                           std::to_string(m) + " 列（多余项 \"" + extraCell + "\"）";
+        if (!parseCostRowLine(rowLine, person, parsed, errorMessage)) {
             return false;
         }
     }
