@@ -67,8 +67,6 @@ private:
     QDateEdit* dateEdit_ = nullptr;
     QSpinBox* generalWindowSpin_ = nullptr;
     QSpinBox* specialWindowSpin_ = nullptr;
-    QWidget* generalCountGroup_ = nullptr;
-    QWidget* specialCountGroup_ = nullptr;
     QComboBox* speedCombo_ = nullptr;
     QPushButton* startButton_ = nullptr;
     QPushButton* saveButton_ = nullptr;

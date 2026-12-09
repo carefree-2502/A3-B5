@@ -1,5 +1,6 @@
 #include "main_window.hpp"
 
+#include "member1_style.hpp"
 #include "records_statistics_page.hpp"
 
 #include <QLabel>
@@ -40,7 +41,7 @@ MainWindow::MainWindow(QSqlDatabase database, const Pages& pages, QWidget* paren
     : QMainWindow(parent), tabs_(new QTabWidget(this)),
       recordsPage_(new RecordsStatisticsPage(std::move(database), this)) {
     setWindowTitle(QStringLiteral("A3 银行业务模拟系统"));
-    resize(1040, 680);
+    applyMemberPageStyle(*this);
     setCentralWidget(tabs_);
 
     QWidget* inputTab = pages.customerInputPage != nullptr
@@ -69,6 +70,7 @@ MainWindow::MainWindow(QSqlDatabase database, const Pages& pages, QWidget* paren
     if (pages.customerInputPage == nullptr && pages.simulationPage == nullptr) {
         tabs_->setCurrentWidget(recordsPage_);
     }
+    resizeMemberWindow(*this, memberWindowSize);
 }
 
 RecordsStatisticsPage* MainWindow::recordsPage() const {

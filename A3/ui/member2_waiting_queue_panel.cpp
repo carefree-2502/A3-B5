@@ -28,7 +28,7 @@ QTableWidget* createTable() {
     table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
-    table->setMinimumHeight(120);
+    table->setMinimumHeight(96);
     return table;
 }
 
@@ -44,6 +44,7 @@ WaitingQueuePanel::WaitingQueuePanel(QWidget* parent)
         emptyLabel->setEnabled(false); // 灰色提示，避免看起来像可点击内容
 
         auto* boxLayout = new QVBoxLayout(box);
+        boxLayout->setContentsMargins(12, 10, 12, 12);
         boxLayout->addWidget(table);
         boxLayout->addWidget(emptyLabel);
     };
@@ -52,9 +53,10 @@ WaitingQueuePanel::WaitingQueuePanel(QWidget* parent)
     buildGroup(specialBox_, specialTable_, specialEmpty_);
 
     auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(14);
     layout->addWidget(generalBox_);
     layout->addWidget(specialBox_);
-    setLayout(layout);
 
     clearQueues();
 }

@@ -2,10 +2,10 @@
 
 #include "../records/customer_records.hpp"
 #include "../statistics/daily_statistics.hpp"
+#include "member1_style.hpp"
 
 #include <QAbstractItemView>
 #include <QComboBox>
-#include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -29,13 +29,12 @@ QString formatTicket(int ticketNumber) {
     return QString::number(ticketNumber).rightJustified(3, QChar('0'));
 }
 
-// 把距 08:00 的分钟数格式化成 "08:05 (5)"，既直观又方便对照样例数字核对。
+// 表格时间沿用录入和模拟页的 HH:mm 格式。
 QString formatMinute(int minutes) {
     const int totalMinutes = 8 * 60 + minutes;
-    return QStringLiteral("%1:%2 (%3)")
+    return QStringLiteral("%1:%2")
         .arg(totalMinutes / 60, 2, 10, QChar('0'))
-        .arg(totalMinutes % 60, 2, 10, QChar('0'))
-        .arg(minutes);
+        .arg(totalMinutes % 60, 2, 10, QChar('0'));
 }
 
 QString serviceTypeLabel(ServiceType type) {
@@ -59,22 +58,28 @@ RecordsStatisticsPage::RecordsStatisticsPage(QSqlDatabase database, QWidget* par
 }
 
 void RecordsStatisticsPage::setupUi() {
+    applyMemberPageStyle(*this);
     auto* rootLayout = new QVBoxLayout(this);
+    rootLayout->setContentsMargins(memberPageMargins);
+    rootLayout->setSpacing(memberPageSpacing);
 
     // 1. 顶部：营业日选择与刷新
     auto* dateRow = new QHBoxLayout;
     dateCombo_ = new QComboBox(this);
     dateCombo_->setMinimumWidth(160);
     refreshButton_ = new QPushButton(QStringLiteral("刷新"), this);
-    dateRow->addWidget(new QLabel(QStringLiteral("营业日："), this));
+    dateRow->addWidget(memberPageLabel(QStringLiteral("记录与统计"), "PageTitle"));
+    dateRow->addStretch();
+    dateRow->addWidget(memberPageLabel(QStringLiteral("营业日"), "Muted"));
     dateRow->addWidget(dateCombo_);
     dateRow->addWidget(refreshButton_);
-    dateRow->addStretch();
     rootLayout->addLayout(dateRow);
 
     // 2. 每日分类统计区
     auto* statsBox = new QGroupBox(QStringLiteral("当日业务统计"), this);
     auto* statsGrid = new QGridLayout(statsBox);
+    statsGrid->setContentsMargins(16, 10, 16, 12);
+    statsGrid->setHorizontalSpacing(16);
     generalCountLabel_ = new QLabel(QStringLiteral("0 人"), this);
     generalAvgLabel_ = new QLabel(QStringLiteral("—"), this);
     specialCountLabel_ = new QLabel(QStringLiteral("0 人"), this);
@@ -92,6 +97,7 @@ void RecordsStatisticsPage::setupUi() {
     // 3. 按号查询与单条更正区
     auto* editBox = new QGroupBox(QStringLiteral("按号查询与记录更正"), this);
     auto* editBoxLayout = new QVBoxLayout(editBox);
+    editBoxLayout->setContentsMargins(16, 10, 16, 12);
 
     auto* searchRow = new QHBoxLayout;
     searchTicketSpin_ = new QSpinBox(this);
@@ -120,6 +126,7 @@ void RecordsStatisticsPage::setupUi() {
     editEndSpin_->setMaximumWidth(110);
     computedDurationLabel_ = new QLabel(QStringLiteral("0 分钟"), this);
     saveCorrectionButton_ = new QPushButton(QStringLiteral("保存更正"), this);
+    saveCorrectionButton_->setObjectName(QStringLiteral("Primary"));
 
     formGrid->addWidget(new QLabel(QStringLiteral("当前编号："), this), 0, 0);
     formGrid->addWidget(selectedTicketLabel_, 0, 1);
@@ -138,7 +145,8 @@ void RecordsStatisticsPage::setupUi() {
     formGrid->addWidget(saveCorrectionButton_, 2, 5);
     editBoxLayout->addLayout(formGrid);
 
-    statusLabel_ = new QLabel(this);
+    statusLabel_ = memberPageLabel(QString(), "Muted");
+    statusLabel_->setWordWrap(true);
     editBoxLayout->addWidget(statusLabel_);
     rootLayout->addWidget(editBox);
 
@@ -155,10 +163,12 @@ void RecordsStatisticsPage::setupUi() {
         QStringLiteral("逗留时间"),
     });
     recordsTable_->verticalHeader()->setVisible(false);
+    recordsTable_->verticalHeader()->setDefaultSectionSize(34);
     recordsTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     recordsTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
     recordsTable_->setSelectionMode(QAbstractItemView::SingleSelection);
     recordsTable_->setAlternatingRowColors(true);
+    recordsTable_->setShowGrid(false);
     recordsTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     rootLayout->addWidget(recordsTable_, 1);
 
@@ -185,7 +195,7 @@ void RecordsStatisticsPage::refreshDates(const QString& preferredDate) {
     QString err;
     const std::vector<std::string> dates = listBusinessDates(database_, err);
     if (!err.isEmpty()) {
-        QMessageBox::warning(this, QStringLiteral("加载营业日失败"), err);
+        showMemberMessage(this, QMessageBox::Warning, QStringLiteral("加载营业日失败"), err);
         return;
     }
 
@@ -231,7 +241,7 @@ void RecordsStatisticsPage::loadSelectedDate() {
     QString err;
     currentRecords_ = listRecordsByDate(database_, dateText.toStdString(), err);
     if (!err.isEmpty()) {
-        QMessageBox::warning(this, QStringLiteral("读取记录失败"), err);
+        showMemberMessage(this, QMessageBox::Warning, QStringLiteral("读取记录失败"), err);
         return;
     }
 
@@ -268,8 +278,8 @@ void RecordsStatisticsPage::updateStatisticsDisplay(const std::vector<ServiceRec
 void RecordsStatisticsPage::searchByTicket() {
     const QString dateText = dateCombo_->currentText().trimmed();
     if (dateText.isEmpty()) {
-        QMessageBox::information(this, QStringLiteral("提示"),
-                                 QStringLiteral("当前没有可查询的营业日"));
+        showMemberMessage(this, QMessageBox::Information, QStringLiteral("提示"),
+                          QStringLiteral("当前没有可查询的营业日"));
         return;
     }
 
@@ -277,7 +287,7 @@ void RecordsStatisticsPage::searchByTicket() {
     QString err;
     const auto found = findRecord(database_, dateText.toStdString(), ticket, err);
     if (!err.isEmpty()) {
-        QMessageBox::warning(this, QStringLiteral("查询失败"), err);
+        showMemberMessage(this, QMessageBox::Warning, QStringLiteral("查询失败"), err);
         return;
     }
     if (!found.has_value()) {
@@ -347,8 +357,8 @@ void RecordsStatisticsPage::clearEditor() {
 
 void RecordsStatisticsPage::saveCorrection() {
     if (editingTicketNumber_ <= 0 || editingBusinessDate_.empty()) {
-        QMessageBox::information(this, QStringLiteral("提示"),
-                                 QStringLiteral("请先查询或点击表格中的一条记录"));
+        showMemberMessage(this, QMessageBox::Information, QStringLiteral("提示"),
+                          QStringLiteral("请先查询或点击表格中的一条记录"));
         return;
     }
 
@@ -365,7 +375,7 @@ void RecordsStatisticsPage::saveCorrection() {
     const int savedTicket = editingTicketNumber_;
     QString err;
     if (!updateRecord(database_, editingBusinessDate_, editingTicketNumber_, updated, err)) {
-        QMessageBox::warning(this, QStringLiteral("更正失败"), err);
+        showMemberMessage(this, QMessageBox::Warning, QStringLiteral("更正失败"), err);
         return;
     }
 
@@ -378,31 +388,31 @@ bool RecordsStatisticsPage::saveSimulationResults(const std::string& businessDat
                                                   const std::vector<ServiceRecord>& records) {
     QString err;
     if (!validateRecordBatch(records, businessDate, err)) {
-        QMessageBox::warning(this, QStringLiteral("无法保存模拟结果"), err);
+        showMemberMessage(this, QMessageBox::Warning, QStringLiteral("无法保存模拟结果"), err);
         return false;
     }
 
     const auto existingCount = countRecordsByDate(database_, businessDate, err);
     if (!existingCount.has_value()) {
-        QMessageBox::critical(this, QStringLiteral("读取数据库失败"), err);
+        showMemberMessage(this, QMessageBox::Critical, QStringLiteral("读取数据库失败"), err);
         return false;
     }
 
     // 已有旧记录时弹出确认框，并按要求默认选中「取消」。
     if (*existingCount > 0) {
-        const QMessageBox::StandardButton choice = QMessageBox::question(
-            this, QStringLiteral("确认覆盖"),
+        const bool confirm = showMemberMessage(
+            this, QMessageBox::Warning, QStringLiteral("确认覆盖"),
             QStringLiteral("将覆盖当天已有 %1 条记录，是否继续？").arg(*existingCount),
-            QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
-        if (choice != QMessageBox::Yes) {
+            QStringLiteral("覆盖保存"));
+        if (!confirm) {
             statusLabel_->setText(QStringLiteral("已取消覆盖保存，数据库原记录不变"));
             return false;
         }
     }
 
     if (!replaceRecordsForDate(database_, businessDate, records, err)) {
-        QMessageBox::critical(
-            this, QStringLiteral("保存失败"),
+        showMemberMessage(
+            this, QMessageBox::Critical, QStringLiteral("保存失败"),
             QStringLiteral("保存模拟记录失败，已回滚并保留原记录：\n%1").arg(err));
         return false;
     }

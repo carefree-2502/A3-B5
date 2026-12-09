@@ -64,8 +64,8 @@ AccountPage::AccountPage(AccountStore& store, AccountProfile profile, QWidget* p
     cards->addWidget(profileGroup, 1);
     cards->addWidget(passwordGroup, 1);
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(22, 17, 22, 22);
-    layout->setSpacing(14);
+    layout->setContentsMargins(memberPageMargins);
+    layout->setSpacing(memberPageSpacing);
     layout->addLayout(heading);
     layout->addLayout(cards);
     layout->addStretch();
