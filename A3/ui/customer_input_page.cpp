@@ -119,8 +119,8 @@ CustomerInputPage::CustomerInputPage(QWidget* parent)
     content->addWidget(listCard, 1);
 
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(22, 17, 22, 22);
-    layout->setSpacing(10);
+    layout->setContentsMargins(memberPageMargins);
+    layout->setSpacing(memberPageSpacing);
     layout->addWidget(memberPageLabel(QStringLiteral("客户录入"), "PageTitle"));
     layout->addWidget(memberPageLabel(
         QStringLiteral("到达时间以整数分钟填写，例如 7 分钟表示 08:07。"), "Muted"));

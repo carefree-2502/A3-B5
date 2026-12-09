@@ -4,7 +4,6 @@
 #include "member2_waiting_queue_panel.hpp"
 
 #include <QAbstractItemView>
-#include <QAbstractSpinBox>
 #include <QColor>
 #include <QComboBox>
 #include <QCursor>
@@ -12,6 +11,7 @@
 #include <QDateEdit>
 #include <QFont>
 #include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -78,27 +78,12 @@ BankSimulationPage::BankSimulationPage(QWidget* parent)
 
 void BankSimulationPage::setupUi() {
     applyMemberPageStyle(*this);
-    // 在共用页面样式上追加本页专用外观：卡片、徽标、大号时钟与空态提示。
+    // 共用样式负责页面配色，这里设置模拟页专用控件的外观。
     setStyleSheet(styleSheet() + QStringLiteral(R"(
-        QFrame#Card { background: white; border: 1px solid #dbe4f0; border-radius: 14px; }
-        QGroupBox { background: white; border: 1px solid #dbe4f0; border-radius: 14px;
-            margin-top: 14px; padding: 12px; }
-        QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left;
-            left: 16px; padding: 0 8px; color: #244467; font-weight: bold; }
         QLabel#Chip { background: #e8f1fe; color: #2a5b9e; border: 1px solid #cfe0f8;
             border-radius: 11px; padding: 3px 12px; font-size: 13px; }
         QLabel#Clock { color: #142d50; font-size: 34px; font-weight: bold; }
         QLabel#EmptyHint { color: #64738a; }
-        QTableWidget { border: 1px solid #dbe4f0; border-radius: 10px; }
-        QScrollArea#PageScroll { background: transparent; border: none; }
-        QSpinBox { padding: 0 8px; min-height: 34px; selection-background-color: #d6e8ff;
-            selection-color: #15385f; }
-        QPushButton#StepButton { background: #f2f7fd; border: 1px solid #cbd8e8;
-            border-radius: 7px; color: #2a5b9e; font-size: 18px; font-weight: bold;
-            padding: 0; }
-        QPushButton#StepButton:hover { background: #e3eefc; }
-        QPushButton#StepButton:disabled { background: #f2f4f7; color: #9aa8ba;
-            border-color: #e1e6ed; }
     )"));
 
     auto* title = memberPageLabel(QStringLiteral("银行模拟"), "PageTitle");
@@ -119,9 +104,10 @@ void BankSimulationPage::setupUi() {
 
     // 模拟设置卡片：营业日 + 两个窗口数，运行中整体锁定。
     auto* settingsCard = createCard(this);
-    auto* settingsLayout = new QHBoxLayout(settingsCard);
-    settingsLayout->setContentsMargins(18, 14, 18, 14);
-    settingsLayout->setSpacing(10);
+    auto* settingsLayout = new QGridLayout(settingsCard);
+    settingsLayout->setContentsMargins(16, 12, 16, 12);
+    settingsLayout->setHorizontalSpacing(12);
+    settingsLayout->setVerticalSpacing(4);
 
     dateEdit_ = new QDateEdit(QDate::currentDate(), settingsCard);
     dateEdit_->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
@@ -130,59 +116,16 @@ void BankSimulationPage::setupUi() {
     dateEdit_->setToolTip(
         QStringLiteral("一次模拟对应一个营业日；保存时若当天已有记录会先确认是否覆盖。"));
 
-    // 窗口数用「− [数值] +」自绘按钮组：QSpinBox 内置上下按钮被样式表接管后不会画箭头，
-    // 这样既保留 QSpinBox 的输入/范围校验，又能保证外观一致。
-    auto makeCountGroup = [settingsCard](QSpinBox* spin, QPushButton*& minusButton,
-                                         QPushButton*& plusButton) {
-        auto* group = new QWidget(settingsCard);
-        auto* groupLayout = new QHBoxLayout(group);
-        groupLayout->setContentsMargins(0, 0, 0, 0);
-        groupLayout->setSpacing(6);
-
-        minusButton = new QPushButton(QStringLiteral("−"), group);
-        plusButton = new QPushButton(QStringLiteral("+"), group);
-        for (QPushButton* button : {minusButton, plusButton}) {
-            button->setObjectName(QStringLiteral("StepButton"));
-            button->setFixedSize(30, 36);
-            button->setCursor(Qt::PointingHandCursor);
-        }
-
-        groupLayout->addWidget(minusButton);
-        groupLayout->addWidget(spin);
-        groupLayout->addWidget(plusButton);
-        return group;
-    };
-
     generalWindowSpin_ = new QSpinBox(settingsCard);
     generalWindowSpin_->setRange(0, maxWindowSpinValue);
     generalWindowSpin_->setValue(3);
-    generalWindowSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
-    generalWindowSpin_->setFixedSize(64, 36);
     generalWindowSpin_->setToolTip(QStringLiteral("一般窗口数可以为 0。"));
 
     specialWindowSpin_ = new QSpinBox(settingsCard);
     specialWindowSpin_->setRange(1, maxWindowSpinValue);
     specialWindowSpin_->setValue(1);
-    specialWindowSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
-    specialWindowSpin_->setFixedSize(64, 36);
     specialWindowSpin_->setToolTip(
         QStringLiteral("特殊窗口数至少为 1；特殊窗口也能办理一般业务。"));
-
-    QPushButton* generalMinus = nullptr;
-    QPushButton* generalPlus = nullptr;
-    QPushButton* specialMinus = nullptr;
-    QPushButton* specialPlus = nullptr;
-    generalCountGroup_ = makeCountGroup(generalWindowSpin_, generalMinus, generalPlus);
-    specialCountGroup_ = makeCountGroup(specialWindowSpin_, specialMinus, specialPlus);
-
-    connect(generalMinus, &QPushButton::clicked, this,
-            [this]() { generalWindowSpin_->stepDown(); });
-    connect(generalPlus, &QPushButton::clicked, this,
-            [this]() { generalWindowSpin_->stepUp(); });
-    connect(specialMinus, &QPushButton::clicked, this,
-            [this]() { specialWindowSpin_->stepDown(); });
-    connect(specialPlus, &QPushButton::clicked, this,
-            [this]() { specialWindowSpin_->stepUp(); });
 
     speedCombo_ = new QComboBox(settingsCard);
     speedCombo_->addItem(QStringLiteral("慢"), slowIntervalMs);
@@ -193,18 +136,14 @@ void BankSimulationPage::setupUi() {
     speedCombo_->setMinimumWidth(88);
     speedCombo_->setToolTip(QStringLiteral("每个模拟分钟停留的时间；没有事件的长空档会自动快进。"));
 
-    settingsLayout->addWidget(memberPageLabel(QStringLiteral("营业日"), "Muted"));
-    settingsLayout->addWidget(dateEdit_);
-    settingsLayout->addSpacing(24);
-    settingsLayout->addWidget(memberPageLabel(QStringLiteral("一般窗口数"), "Muted"));
-    settingsLayout->addWidget(generalCountGroup_);
-    settingsLayout->addSpacing(24);
-    settingsLayout->addWidget(memberPageLabel(QStringLiteral("特殊窗口数"), "Muted"));
-    settingsLayout->addWidget(specialCountGroup_);
-    settingsLayout->addSpacing(24);
-    settingsLayout->addWidget(memberPageLabel(QStringLiteral("播放速度"), "Muted"));
-    settingsLayout->addWidget(speedCombo_);
-    settingsLayout->addStretch();
+    settingsLayout->addWidget(memberPageLabel(QStringLiteral("营业日"), "Muted"), 0, 0);
+    settingsLayout->addWidget(dateEdit_, 1, 0);
+    settingsLayout->addWidget(memberPageLabel(QStringLiteral("一般窗口数"), "Muted"), 0, 1);
+    settingsLayout->addWidget(generalWindowSpin_, 1, 1);
+    settingsLayout->addWidget(memberPageLabel(QStringLiteral("特殊窗口数"), "Muted"), 0, 2);
+    settingsLayout->addWidget(specialWindowSpin_, 1, 2);
+    settingsLayout->addWidget(memberPageLabel(QStringLiteral("播放速度"), "Muted"), 0, 3);
+    settingsLayout->addWidget(speedCombo_, 1, 3);
 
     // 当前时间卡片：左侧大号时钟，右侧显示本次模拟的状态说明。
     auto* clockCard = createCard(this);
@@ -239,7 +178,7 @@ void BankSimulationPage::setupUi() {
                                              QStringLiteral("状态"), QStringLiteral("当前号码"),
                                              QStringLiteral("开始时间")});
     windowTable_->verticalHeader()->setVisible(false);
-    windowTable_->verticalHeader()->setDefaultSectionSize(34);
+    windowTable_->verticalHeader()->setDefaultSectionSize(30);
     windowTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     windowTable_->setSelectionMode(QAbstractItemView::NoSelection);
     windowTable_->setFocusPolicy(Qt::NoFocus);
@@ -257,11 +196,17 @@ void BankSimulationPage::setupUi() {
 
     windowLayout->addWidget(windowTable_);
     windowLayout->addWidget(windowEmptyLabel_);
+    windowLayout->addStretch();
 
     queuePanel_ = new WaitingQueuePanel(this);
+    auto* workArea = new QHBoxLayout;
+    workArea->setSpacing(memberPageSpacing);
+    workArea->addWidget(windowCard, 7);
+    workArea->addWidget(queuePanel_, 3);
 
     // 底部操作条：左侧客户摘要，右侧保存与开始按钮。
     customerSummaryLabel_ = memberPageLabel(QString(), "Muted");
+    customerSummaryLabel_->setWordWrap(true);
 
     startButton_ = new QPushButton(QStringLiteral("开始模拟"), this);
     startButton_->setObjectName(QStringLiteral("Primary"));
@@ -273,7 +218,9 @@ void BankSimulationPage::setupUi() {
     saveButton_->setCursor(Qt::PointingHandCursor);
     saveButton_->setEnabled(false);
 
-    auto* actionRow = new QHBoxLayout;
+    auto* actions = createCard(this);
+    auto* actionRow = new QHBoxLayout(actions);
+    actionRow->setContentsMargins(12, 8, 12, 8);
     actionRow->setSpacing(10);
     actionRow->addWidget(customerSummaryLabel_, 1);
     actionRow->addWidget(saveButton_);
@@ -281,28 +228,31 @@ void BankSimulationPage::setupUi() {
 
     // 页面内容放进滚动区：窗口较小时可以上下滚动，放大后卡片自然拉伸。
     auto* content = new QWidget;
+    content->setObjectName(QStringLiteral("PageContent"));
+    content->setAttribute(Qt::WA_StyledBackground);
     auto* layout = new QVBoxLayout(content);
-    layout->setContentsMargins(24, 18, 24, 18);
-    layout->setSpacing(14);
+    layout->setContentsMargins(memberPageMargins.left(), 0, memberPageMargins.right(), 0);
+    layout->setSpacing(memberPageSpacing);
     layout->addLayout(titleRow);
     layout->addWidget(subtitleLabel_);
     layout->addWidget(settingsCard);
     layout->addWidget(clockCard);
-    layout->addWidget(windowCard);
-    layout->addWidget(queuePanel_, 1);
-    layout->addLayout(actionRow);
+    layout->addLayout(workArea, 1);
 
     auto* scroll = new QScrollArea(this);
     scroll->setObjectName(QStringLiteral("PageScroll"));
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->viewport()->setAutoFillBackground(false);
     scroll->setWidget(content);
 
     auto* pageLayout = new QVBoxLayout(this);
-    pageLayout->setContentsMargins(0, 0, 0, 0);
-    pageLayout->addWidget(scroll);
+    pageLayout->setContentsMargins(0, memberPageMargins.top(), 0, memberPageMargins.bottom());
+    pageLayout->setSpacing(memberPageSpacing);
+    pageLayout->addWidget(scroll, 1);
+    auto* footer = new QHBoxLayout;
+    footer->setContentsMargins(memberPageMargins.left(), 0, memberPageMargins.right(), 0);
+    footer->addWidget(actions);
+    pageLayout->addLayout(footer);
 
     timer_ = new QTimer(this);
     timer_->setInterval(speedCombo_->currentData().toInt());
@@ -342,8 +292,8 @@ bool BankSimulationPage::startSimulation() {
     std::string error;
     // 先校验再装载，避免输入不合法时把上一次已完成模拟的页面状态清空。
     if (!validateSimulationRequest(request, error) || !simulation_.prepare(request, error)) {
-        QMessageBox::warning(this, QStringLiteral("无法开始模拟"),
-                             QString::fromStdString(error));
+        showMemberMessage(this, QMessageBox::Warning, QStringLiteral("无法开始模拟"),
+                          QString::fromStdString(error));
         return false;
     }
 
@@ -485,14 +435,14 @@ void BankSimulationPage::abortSimulation(const std::string& error) {
     const QString reason = QString::fromStdString(error);
     statusLabel_->setText(
         QStringLiteral("模拟中断：%1（结果未完成，不可保存）").arg(reason));
-    QMessageBox::warning(this, QStringLiteral("模拟中断"), reason);
+    showMemberMessage(this, QMessageBox::Warning, QStringLiteral("模拟中断"), reason);
 }
 
 void BankSimulationPage::applyLock(bool locked) {
     // 模拟运行中锁定日期与窗口数，结束后才允许修改并重新模拟。
     dateEdit_->setEnabled(!locked);
-    generalCountGroup_->setEnabled(!locked);
-    specialCountGroup_->setEnabled(!locked);
+    generalWindowSpin_->setEnabled(!locked);
+    specialWindowSpin_->setEnabled(!locked);
 }
 
 void BankSimulationPage::refreshClock() {

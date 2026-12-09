@@ -6,6 +6,7 @@
 #include "../ui/bank_simulation_page.hpp"
 #include "../ui/customer_input_page.hpp"
 #include "../ui/main_window.hpp"
+#include "../ui/member1_style.hpp"
 #include "../ui/records_statistics_page.hpp"
 
 #include <QApplication>
@@ -25,7 +26,7 @@ int main(int argc, char* argv[]) {
     QString dbError;
     QSqlDatabase database = a3::openAppDatabase(dbError);
     if (!database.isOpen()) {
-        QMessageBox::critical(nullptr, QStringLiteral("数据库启动失败"),
+        a3::showMemberMessage(nullptr, QMessageBox::Critical, QStringLiteral("数据库启动失败"),
                               QStringLiteral("无法打开或初始化本地数据库：\n%1").arg(dbError));
         return EXIT_FAILURE;
     }
@@ -63,7 +64,7 @@ int main(int argc, char* argv[]) {
 
     QString flowError;
     if (!accountFlow.start(flowError)) {
-        QMessageBox::critical(nullptr, QStringLiteral("账号流程启动失败"),
+        a3::showMemberMessage(nullptr, QMessageBox::Critical, QStringLiteral("账号流程启动失败"),
                               QStringLiteral("无法启动登录或注册界面：\n%1").arg(flowError));
         return EXIT_FAILURE;
     }

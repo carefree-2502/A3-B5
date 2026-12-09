@@ -160,6 +160,8 @@ void AccountFlow::signIn() {
         return;
     }
     mainWindow_->setAttribute(Qt::WA_DeleteOnClose, false);
+    mainWindow_->setGeometry(loginWindow_->normalGeometry());
+    mainWindow_->setWindowState(loginWindow_->windowState() & Qt::WindowMaximized);
     mainWindow_->show();
     loginWindow_->hide();
 }
@@ -170,6 +172,8 @@ void AccountFlow::signOut() {
     }
     username_->clear();
     password_->clear();
+    loginWindow_->setGeometry(mainWindow_->normalGeometry());
+    loginWindow_->setWindowState(mainWindow_->windowState() & Qt::WindowMaximized);
     loginWindow_->show();
     username_->setFocus();
     mainWindow_.reset();
