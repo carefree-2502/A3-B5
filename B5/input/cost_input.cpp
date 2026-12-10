@@ -57,7 +57,6 @@ bool parseNonNegativeInt(const std::string& token, int& value, std::string& reas
 
 // 校验人数 n 与任务数 m 满足 n > 0、m > 0、n >= m，且尺寸在安全上限内。
 bool validateDimensions(long long n, long long m, std::string& errorMessage) {
-    constexpr long long kMaxDimension = 10000;
     if (n <= 0 || m <= 0) {
         errorMessage = "人数 n 和任务数 m 必须为正整数";
         return false;
@@ -67,8 +66,9 @@ bool validateDimensions(long long n, long long m, std::string& errorMessage) {
                        ", m=" + std::to_string(m) + "）";
         return false;
     }
-    if (n > kMaxDimension || m > kMaxDimension) {
-        errorMessage = "矩阵维度过大（单项不得超过 " + std::to_string(kMaxDimension) + "）";
+    if (n > kMaxCostMatrixDimension || m > kMaxCostMatrixDimension) {
+        errorMessage =
+            "矩阵维度过大（单项不得超过 " + std::to_string(kMaxCostMatrixDimension) + "）";
         return false;
     }
     return true;
@@ -131,6 +131,11 @@ bool parseCostRowLine(const std::string& rowLine,
 } // namespace
 
 bool readCostMatrix(std::istream& in, CostMatrix& out, std::string& errorMessage) {
+    return readCostMatrix(in, out, errorMessage, std::numeric_limits<std::size_t>::max());
+}
+
+bool readCostMatrix(std::istream& in, CostMatrix& out, std::string& errorMessage,
+                    std::size_t maxCells) {
     errorMessage.clear();
 
     std::string headerLine;
@@ -142,6 +147,10 @@ bool readCostMatrix(std::istream& in, CostMatrix& out, std::string& errorMessage
     long long n = 0;
     long long m = 0;
     if (!parseHeaderLine(std::move(headerLine), n, m, errorMessage)) {
+        return false;
+    }
+    if (static_cast<std::size_t>(n) > maxCells / static_cast<std::size_t>(m)) {
+        errorMessage = "费用矩阵不能超过 " + std::to_string(maxCells) + " 个单元格";
         return false;
     }
 
@@ -167,6 +176,10 @@ bool readCostMatrix(std::istream& in, CostMatrix& out, std::string& errorMessage
             errorMessage = "矩阵之后存在多余数据 \"" + extraToken + "\"，请检查行数是否与 n 一致";
             return false;
         }
+    }
+    if (in.bad()) {
+        errorMessage = "读取费用数据失败";
+        return false;
     }
 
     out = std::move(matrix);
