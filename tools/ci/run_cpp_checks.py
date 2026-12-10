@@ -152,12 +152,12 @@ def run_standalone(summary_lines: list[str]) -> int:
                 return run_res.returncode
             summary_lines.append(f"- ✅ 单元测试通过：{suite['name']}\n")
 
-        # 3. 若 B5 已填入 main() 实现，自动链接所有非测试 B5 源码验证完整可构建性
+        # 3. 独立检查链接 B5 的非 Qt 命令行程序，界面由 Qt 构建验证
         b5_main = ROOT / "B5" / "app" / "main.cpp"
         if b5_main.exists() and _MAIN_FN_RE.search(b5_main.read_text(encoding="utf-8")):
             b5_sources = [
                 p.relative_to(ROOT).as_posix()
-                for p in _collect_cpp_files("B5")
+                for p in b5_non_qt
                 if "tests" not in p.parts
             ]
             b5_exe = tmp_dir / ("b5_app.exe" if os.name == "nt" else "b5_app")

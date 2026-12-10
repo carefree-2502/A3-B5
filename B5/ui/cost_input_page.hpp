@@ -1,0 +1,50 @@
+#pragma once
+
+#include "model/cost_matrix.hpp"
+
+#include <QString>
+#include <QWidget>
+
+#include <optional>
+
+class QLabel;
+class QSpinBox;
+class QTableWidget;
+
+namespace b5 {
+
+class CostInputPage final : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit CostInputPage(QWidget* parent = nullptr);
+
+    std::optional<CostMatrix> matrixSnapshot(QString& errorMessage);
+    bool importFile(const QString& path, QString& errorMessage);
+    void setSamplePath(const QString& path);
+    void setEditingLocked(bool locked);
+
+signals:
+    // 表格内容或尺寸改变后，主窗口可以让旧结果失效。
+    void matrixChanged();
+
+private:
+    bool validateDimensions(int people, int tasks, QString& errorMessage) const;
+    void resizeTable(int people, int tasks);
+    void replaceMatrix(const CostMatrix& matrix);
+    void applyDimensions();
+    void chooseFile();
+    void loadSample();
+    void generateMatrix();
+
+    QSpinBox* people_ = nullptr;
+    QSpinBox* tasks_ = nullptr;
+    QSpinBox* minCost_ = nullptr;
+    QSpinBox* maxCost_ = nullptr;
+    QSpinBox* seed_ = nullptr;
+    QTableWidget* matrix_ = nullptr;
+    QLabel* status_ = nullptr;
+    QString samplePath_;
+};
+
+} // namespace b5
