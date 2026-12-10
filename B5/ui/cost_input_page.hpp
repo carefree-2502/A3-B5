@@ -36,6 +36,7 @@ private:
     void chooseFile();
     void loadSample();
     void generateMatrix();
+    void setStatus(const QString& text = {});
 
     QSpinBox* people_ = nullptr;
     QSpinBox* tasks_ = nullptr;
@@ -43,6 +44,7 @@ private:
     QSpinBox* maxCost_ = nullptr;
     QSpinBox* seed_ = nullptr;
     QTableWidget* matrix_ = nullptr;
+    QLabel* dimensionsLabel_ = nullptr;
     QLabel* status_ = nullptr;
     QString samplePath_;
 };

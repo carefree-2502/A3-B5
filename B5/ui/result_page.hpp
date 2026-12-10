@@ -29,6 +29,7 @@ private:
 
     QLabel* status_ = nullptr;
     QLabel* total_ = nullptr;
+    QWidget* totalMetric_ = nullptr;
     QTableWidget* assignments_ = nullptr;
     QPlainTextEdit* unassigned_ = nullptr;
 };

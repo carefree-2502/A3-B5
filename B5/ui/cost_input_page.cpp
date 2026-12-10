@@ -1,14 +1,16 @@
 #include "cost_input_page.hpp"
 
 #include "input/cost_input.hpp"
+#include "page_style.hpp"
 
 #include <QAbstractItemView>
 #include <QCoreApplication>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFrame>
 #include <QGridLayout>
-#include <QGroupBox>
 #include <QHeaderView>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -48,56 +50,108 @@ QSpinBox* addSpinBox(QGridLayout* layout, int row, int column, const QString& la
 } // namespace
 
 CostInputPage::CostInputPage(QWidget* parent) : QWidget(parent) {
+    setObjectName(QStringLiteral("b5CostInputPage"));
     auto* layout = new QVBoxLayout(this);
-    auto* dimensions = new QGroupBox(tr("矩阵尺寸"));
-    auto* dimensionLayout = new QGridLayout(dimensions);
+    layout->setContentsMargins(20, 18, 20, 20);
+    layout->setSpacing(14);
+
+    auto* header = new QHBoxLayout;
+    auto* title = new QLabel(tr("费用矩阵"));
+    title->setProperty("role", "pageTitle");
+    header->addWidget(title, 1);
+    auto* sample = new QPushButton(tr("加载样例"));
+    sample->setObjectName(QStringLiteral("loadSample"));
+    auto* import = new QPushButton(tr("导入文件"));
+    header->addWidget(sample);
+    header->addWidget(import);
+    layout->addLayout(header);
+
+    auto* body = new QHBoxLayout;
+    body->setSpacing(14);
+    auto* editor = new QFrame;
+    editor->setProperty("role", "panel");
+    auto* editorLayout = new QVBoxLayout(editor);
+    editorLayout->setContentsMargins(15, 14, 15, 15);
+    editorLayout->setSpacing(10);
+    auto* editorHeading = new QHBoxLayout;
+    auto* matrixTitle = new QLabel(tr("矩阵编辑"));
+    matrixTitle->setProperty("role", "sectionTitle");
+    editorHeading->addWidget(matrixTitle, 1);
+    dimensionsLabel_ = new QLabel;
+    dimensionsLabel_->setProperty("role", "count");
+    editorHeading->addWidget(dimensionsLabel_);
+    editorLayout->addLayout(editorHeading);
+
+    auto* dimensionLayout = new QGridLayout;
+    dimensionLayout->setHorizontalSpacing(8);
     people_ = addSpinBox(dimensionLayout, 0, 0, tr("人数"), "personCount", 1,
                          kMaxCostMatrixDimension, 4);
     tasks_ = addSpinBox(dimensionLayout, 0, 2, tr("任务数"), "taskCount", 1,
                         kMaxCostMatrixDimension, 3);
     auto* apply = new QPushButton(tr("应用尺寸"));
     apply->setObjectName(QStringLiteral("applyDimensions"));
-    auto* sample = new QPushButton(tr("加载样例"));
-    sample->setObjectName(QStringLiteral("loadSample"));
-    auto* import = new QPushButton(tr("导入文件"));
     dimensionLayout->addWidget(apply, 0, 4);
-    dimensionLayout->addWidget(sample, 1, 0, 1, 2);
-    dimensionLayout->addWidget(import, 1, 2, 1, 2);
-    layout->addWidget(dimensions);
+    dimensionLayout->setColumnStretch(1, 1);
+    dimensionLayout->setColumnStretch(3, 1);
+    editorLayout->addLayout(dimensionLayout);
 
-    auto* random = new QGroupBox(tr("随机生成"));
-    auto* randomLayout = new QGridLayout(random);
-    minCost_ = addSpinBox(randomLayout, 0, 0, tr("最低费用"), "minCost", 0, kMaxCost, 1);
-    maxCost_ = addSpinBox(randomLayout, 0, 2, tr("最高费用"), "maxCost", 0, kMaxCost, 20);
-    seed_ = addSpinBox(randomLayout, 1, 0, tr("随机种子"), "seed", 0, kMaxCost, 1);
-    auto* generate = new QPushButton(tr("生成矩阵"));
-    generate->setObjectName(QStringLiteral("generateMatrix"));
-    randomLayout->addWidget(generate, 1, 2, 1, 2);
-    layout->addWidget(random);
-
-    auto* hint = new QLabel(
-        tr("每行对应一名人员，每列对应一项任务。费用填非负整数，空白格需要补齐。"));
-    hint->setWordWrap(true);
-    layout->addWidget(hint);
     matrix_ = new QTableWidget;
     matrix_->setObjectName(QStringLiteral("costMatrix"));
     matrix_->setAccessibleName(tr("费用矩阵"));
     matrix_->setSelectionMode(QAbstractItemView::SingleSelection);
-    matrix_->horizontalHeader()->setDefaultSectionSize(96);
+    matrix_->setAlternatingRowColors(true);
+    matrix_->horizontalHeader()->setDefaultSectionSize(88);
+    matrix_->horizontalHeader()->setMinimumHeight(31);
+    matrix_->verticalHeader()->setDefaultSectionSize(34);
+    auto* cellPrototype = new QTableWidgetItem;
+    cellPrototype->setTextAlignment(Qt::AlignCenter);
+    matrix_->setItemPrototype(cellPrototype);
     resizeTable(people_->value(), tasks_->value());
-    layout->addWidget(matrix_, 1);
+    editorLayout->addWidget(matrix_, 1);
+
+    auto* hint = new QLabel(tr("行代表人员，列代表任务。请填满所有费用，允许填 0。"));
+    hint->setProperty("role", "secondary");
+    hint->setWordWrap(true);
+    editorLayout->addWidget(hint);
+    body->addWidget(editor, 1);
+
+    auto* random = new QFrame;
+    random->setProperty("role", "panel");
+    auto* randomLayout = new QGridLayout(random);
+    randomLayout->setContentsMargins(15, 14, 15, 15);
+    randomLayout->setSpacing(9);
+    auto* randomTitle = new QLabel(tr("随机生成"));
+    randomTitle->setProperty("role", "sectionTitle");
+    randomLayout->addWidget(randomTitle, 0, 0, 1, 2);
+    minCost_ = addSpinBox(randomLayout, 1, 0, tr("最低费用"), "minCost", 0, kMaxCost, 1);
+    maxCost_ = addSpinBox(randomLayout, 2, 0, tr("最高费用"), "maxCost", 0, kMaxCost, 20);
+    seed_ = addSpinBox(randomLayout, 3, 0, tr("随机种子"), "seed", 0, kMaxCost, 1);
+    auto* generate = new QPushButton(tr("生成矩阵"));
+    generate->setObjectName(QStringLiteral("generateMatrix"));
+    generate->setProperty("role", "primary");
+    randomLayout->addWidget(generate, 4, 0, 1, 2);
+    auto* randomHint = new QLabel(tr("保持参数和种子相同，即可复现同一矩阵。"));
+    randomHint->setProperty("role", "secondary");
+    randomHint->setWordWrap(true);
+    randomLayout->addWidget(randomHint, 5, 0, 1, 2);
+    randomLayout->setColumnStretch(1, 1);
+    body->addWidget(random, 0, Qt::AlignTop);
+    layout->addLayout(body, 1);
+
     status_ = new QLabel;
     status_->setObjectName(QStringLiteral("inputStatus"));
     status_->setWordWrap(true);
     status_->setTextFormat(Qt::PlainText);
     layout->addWidget(status_);
+    setStatus();
+    page_style::apply(*this);
 
     connect(apply, &QPushButton::clicked, this, &CostInputPage::applyDimensions);
     connect(sample, &QPushButton::clicked, this, &CostInputPage::loadSample);
     connect(import, &QPushButton::clicked, this, &CostInputPage::chooseFile);
     connect(generate, &QPushButton::clicked, this, &CostInputPage::generateMatrix);
     connect(matrix_, &QTableWidget::cellChanged, this, [this] {
-        status_->clear();
+        setStatus();
         emit matrixChanged();
     });
 }
@@ -116,8 +170,11 @@ bool CostInputPage::validateDimensions(int people, int tasks, QString& errorMess
 }
 
 void CostInputPage::resizeTable(int people, int tasks) {
+    dimensionsLabel_->setText(tr("%1 人 · %2 项任务").arg(people).arg(tasks));
     matrix_->setRowCount(people);
     matrix_->setColumnCount(tasks);
+    matrix_->horizontalHeader()->setSectionResizeMode(
+        tasks <= 4 ? QHeaderView::Stretch : QHeaderView::Interactive);
     QStringList taskHeaders;
     for (int task = 1; task <= tasks; ++task) {
         taskHeaders.append(tr("任务 %1").arg(task));
@@ -135,10 +192,10 @@ void CostInputPage::applyDimensions() {
     const int people = people_->value();
     const int tasks = tasks_->value();
     if (!validateDimensions(people, tasks, errorMessage)) {
-        status_->setText(errorMessage);
+        setStatus(errorMessage);
         return;
     }
-    status_->clear();
+    setStatus();
     if (matrix_->rowCount() == people && matrix_->columnCount() == tasks) {
         return;
     }
@@ -152,12 +209,12 @@ std::optional<CostMatrix> CostInputPage::matrixSnapshot(QString& errorMessage) {
     const int people = people_->value();
     const int tasks = tasks_->value();
     if (!validateDimensions(people, tasks, errorMessage)) {
-        status_->setText(errorMessage);
+        setStatus(errorMessage);
         return std::nullopt;
     }
     if (matrix_->rowCount() != people || matrix_->columnCount() != tasks) {
         errorMessage = tr("请先应用新的矩阵尺寸。");
-        status_->setText(errorMessage);
+        setStatus(errorMessage);
         return std::nullopt;
     }
 
@@ -175,13 +232,13 @@ std::optional<CostMatrix> CostInputPage::matrixSnapshot(QString& errorMessage) {
                           .arg(row + 1).arg(column + 1).arg(kMaxCost);
                 matrix_->setCurrentCell(row, column);
                 matrix_->setFocus();
-                status_->setText(errorMessage);
+                setStatus(errorMessage);
                 return std::nullopt;
             }
             snapshot.at(static_cast<std::size_t>(row), static_cast<std::size_t>(column)) = cost;
         }
     }
-    status_->clear();
+    setStatus();
     return snapshot;
 }
 
@@ -221,10 +278,12 @@ void CostInputPage::replaceMatrix(const CostMatrix& matrix) {
     for (int row = 0; row < matrix_->rowCount(); ++row) {
         for (int column = 0; column < matrix_->columnCount(); ++column) {
             const int cost = matrix.at(static_cast<std::size_t>(row), static_cast<std::size_t>(column));
-            matrix_->setItem(row, column, new QTableWidgetItem(QString::number(cost)));
+            auto* cell = matrix_->itemPrototype()->clone();
+            cell->setText(QString::number(cost));
+            matrix_->setItem(row, column, cell);
         }
     }
-    status_->clear();
+    setStatus();
     emit matrixChanged();
 }
 
@@ -234,7 +293,7 @@ void CostInputPage::chooseFile() {
     if (!path.isEmpty()) {
         QString errorMessage;
         if (!importFile(path, errorMessage)) {
-            status_->setText(errorMessage);
+            setStatus(errorMessage);
         }
     }
 }
@@ -255,12 +314,12 @@ void CostInputPage::loadSample() {
         }
     }
     if (path.isEmpty()) {
-        status_->setText(tr("找不到样例文件，请通过“导入文件”选择 assignment.txt。"));
+        setStatus(tr("找不到样例文件，请通过“导入文件”选择 assignment.txt。"));
         return;
     }
     QString errorMessage;
     if (!importFile(path, errorMessage)) {
-        status_->setText(errorMessage);
+        setStatus(errorMessage);
     }
 }
 
@@ -269,13 +328,13 @@ void CostInputPage::generateMatrix() {
     const int people = people_->value();
     const int tasks = tasks_->value();
     if (!validateDimensions(people, tasks, errorMessage)) {
-        status_->setText(errorMessage);
+        setStatus(errorMessage);
         return;
     }
     const int minimum = minCost_->value();
     const int maximum = maxCost_->value();
     if (minimum > maximum) {
-        status_->setText(tr("最低费用不能高于最高费用。"));
+        setStatus(tr("最低费用不能高于最高费用。"));
         return;
     }
     std::mt19937 engine(static_cast<std::mt19937::result_type>(seed_->value()));
@@ -294,6 +353,11 @@ void CostInputPage::generateMatrix() {
         }
     }
     replaceMatrix(generated);
+}
+
+void CostInputPage::setStatus(const QString& text) {
+    status_->setText(text);
+    status_->setVisible(!text.isEmpty());
 }
 
 } // namespace b5
