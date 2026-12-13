@@ -2,14 +2,21 @@
 
 #include "model/cost_matrix.hpp"
 
+#include <cstddef>
 #include <istream>
 #include <ostream>
 #include <string>
 
 namespace b5 {
 
+inline constexpr int kMaxCostMatrixDimension = 10000;
+
 // 从输入流读取 n、m 和 n 行 m 列非负整数费用矩阵，并校验格式、范围与多余内容。
 bool readCostMatrix(std::istream& in, CostMatrix& out, std::string& errorMessage);
+
+// 编辑界面可以在读取首行后、分配矩阵前限制总单元格数。
+bool readCostMatrix(std::istream& in, CostMatrix& out, std::string& errorMessage,
+                    std::size_t maxCells);
 
 // 从指定文本文件读取费用矩阵。
 bool loadCostMatrixFromFile(const std::string& filePath,
