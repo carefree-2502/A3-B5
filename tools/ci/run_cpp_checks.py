@@ -4,7 +4,7 @@
 1. 仓库目前处于协作推进期：成员 2 的队列与 UI 面板已经落地，而 A3/CMakeLists.txt 与 B5
    仍在陆续补齐。脚本能保证当前阶段就已经能自动跑通语法检查、手写数据结构单测与 Qt 控件编译；
 2. 后续只要新增符合约定的非 Qt 单元测试（A3/tests/test_*.cpp 或 B5/tests/test_*.cpp）或
-   提交了 A3/CMakeLists.txt，脚本会自动接管并执行完整 CMake 构建与 CTest 回归。
+   提交了 A3/CMakeLists.txt、B5/CMakeLists.txt，脚本会自动接管并执行完整 CMake 构建与 CTest 回归。
 
 用法：
     python -X utf8 tools/ci/run_cpp_checks.py --mode standalone
@@ -152,12 +152,12 @@ def run_standalone(summary_lines: list[str]) -> int:
                 return run_res.returncode
             summary_lines.append(f"- ✅ 单元测试通过：{suite['name']}\n")
 
-        # 3. 若 B5 已填入 main() 实现，自动链接所有非测试 B5 源码验证完整可构建性
+        # 3. 独立检查链接 B5 的非 Qt 命令行程序，界面由 Qt 构建验证
         b5_main = ROOT / "B5" / "app" / "main.cpp"
         if b5_main.exists() and _MAIN_FN_RE.search(b5_main.read_text(encoding="utf-8")):
             b5_sources = [
                 p.relative_to(ROOT).as_posix()
-                for p in _collect_cpp_files("B5")
+                for p in b5_non_qt
                 if "tests" not in p.parts
             ]
             b5_exe = tmp_dir / ("b5_app.exe" if os.name == "nt" else "b5_app")
@@ -172,9 +172,49 @@ def run_standalone(summary_lines: list[str]) -> int:
     return 0
 
 
+def _run_b5_cmake(summary_lines: list[str]) -> int:
+    """配置、编译 B5/CMakeLists.txt 并运行 CTest，覆盖命令行程序、求解器单测与 Qt 页面测试。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        build_dir = Path(tmp) / "build-b5"
+        cfg = _run(["cmake", "-S", "B5", "-B", str(build_dir), "-DCMAKE_BUILD_TYPE=Release"])
+        if cfg.returncode != 0:
+            summary_lines.append("- ❌ `B5/CMakeLists.txt` 配置失败\n")
+            return cfg.returncode
+        bld = _run(["cmake", "--build", str(build_dir), "--config", "Release"])
+        if bld.returncode != 0:
+            summary_lines.append("- ❌ `B5` 编译失败\n")
+            return bld.returncode
+        # B5 至少登记了求解器单测，不允许出现“零测试也通过”的情况
+        tst = _run([
+            "ctest",
+            "--test-dir",
+            str(build_dir),
+            "-C",
+            "Release",
+            "--output-on-failure",
+            "--no-tests=error",
+        ])
+        if tst.returncode != 0:
+            summary_lines.append("- ❌ `B5` 的 `ctest` 测试失败\n")
+            return tst.returncode
+    summary_lines.append("- ✅ `B5/CMakeLists.txt` 配置、编译与 `ctest` 全部通过\n")
+    return 0
+
+
 def run_qt_cmake(summary_lines: list[str], artifact_dir: Path | None = None) -> int:
-    """运行 Qt6 + CMake 完整构建与 CTest；若尚无 CMakeLists.txt，则用临时探针编译现有 Qt 组件。"""
+    """依次运行 A3 与 B5 的 Qt6 + CMake 构建与 CTest，任一子项目失败即返回非零。"""
     summary_lines.append("## Qt6 + CMake 构建验证\n")
+    code = _run_a3_qt_cmake(summary_lines, artifact_dir=artifact_dir)
+    if code != 0:
+        return code
+    if (ROOT / "B5" / "CMakeLists.txt").exists():
+        return _run_b5_cmake(summary_lines)
+    summary_lines.append("- ℹ️ 暂未发现 `B5/CMakeLists.txt`，B5 仅执行独立编译检查\n")
+    return 0
+
+
+def _run_a3_qt_cmake(summary_lines: list[str], artifact_dir: Path | None = None) -> int:
+    """运行 A3 的 Qt6 + CMake 完整构建与 CTest；若尚无 CMakeLists.txt，则用临时探针编译现有 Qt 组件。"""
     a3_cmake = ROOT / "A3" / "CMakeLists.txt"
 
     if a3_cmake.exists():
