@@ -1,7 +1,8 @@
 # CI 工作流：参考同作者仓库风格，将「代码与中文注释门禁」「纯 C++17 独立测试」与「Qt6 + CMake 跨平台构建」分列为独立门禁。
 # - lint-and-gates：零依赖检查 UTF-8（无 BOM）、缩进空白、中文注释、手写数据结构红线、YAML 合法性与仓库卫生；
 # - cpp-standalone：在 Linux 与 Windows 上用 -std=c++17 -Wall -Wextra -Wpedantic 编译全部非 Qt 源码并跑独立单测；
-# - qt-cmake：安装 Qt 6（带缓存），有 A3/CMakeLists.txt 时跑完整构建与 CTest，暂未建时用临时探针编译现有 Qt 控件。
+# - qt-cmake：安装 Qt 6（带缓存），有 A3/CMakeLists.txt 时跑完整构建与 CTest，暂未建时用临时探针编译现有 Qt 控件；
+#   随后构建 B5/CMakeLists.txt 并运行 CTest，覆盖 B5 命令行程序、求解器单测与 Qt 页面测试。
 
 name: CI
 

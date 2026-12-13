@@ -101,7 +101,8 @@ jobs:
             if [ -x /c/msys64/mingw64/bin/g++.exe ]; then
               export PATH="/c/msys64/mingw64/bin:${PATH}"
             fi
-            mapfile -t B5_SRCS < <(find B5 -name "*.cpp" ! -path "*/tests/*" | sort)
+            # 发布包只含 B5 命令行程序，Qt 页面源码（B5/ui）由 CI 的 B5/CMakeLists.txt 构建验证
+            mapfile -t B5_SRCS < <(find B5 -name "*.cpp" ! -path "*/tests/*" ! -path "*/ui/*" | sort)
             g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -I B5 "${B5_SRCS[@]}" -o "${STAGE}/B5/b5_assignment.exe"
             cp -r B5/data "${STAGE}/B5/"
             BUILT_ANY=1
@@ -164,7 +165,8 @@ jobs:
 
           if grep -Eq '\bint[[:space:]]+main[[:space:]]*\(' B5/app/main.cpp 2>/dev/null; then
             mkdir -p "${STAGE}/B5"
-            mapfile -t B5_SRCS < <(find B5 -name "*.cpp" ! -path "*/tests/*" | sort)
+            # 发布包只含 B5 命令行程序，Qt 页面源码（B5/ui）由 CI 的 B5/CMakeLists.txt 构建验证
+            mapfile -t B5_SRCS < <(find B5 -name "*.cpp" ! -path "*/tests/*" ! -path "*/ui/*" | sort)
             g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -I B5 "${B5_SRCS[@]}" -o "${STAGE}/B5/b5_assignment"
             cp -r B5/data "${STAGE}/B5/"
             BUILT_ANY=1
