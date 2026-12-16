@@ -11,13 +11,13 @@
 
 | 目录 | 主要文件 | 职责 |
 | --- | --- | --- |
-| `model/` | `cost_matrix.hpp`、`assignment_result.hpp`、`solve_contract.hpp` | 基于单块一维 `std::vector<int>` 的 `CostMatrix`、搜索策略枚举 `SolveMode` 与结果结构 `AssignmentResult`；`solve_contract.hpp` 约定进度事件、取消检查与求解结果（`SolveEvent`、`SolveControl`、`SolveOutcome`）。 |
+| `model/` | `cost_matrix.hpp`、`assignment_result.hpp`、`solve_contract.hpp`、`performance.hpp` | 基于单块一维 `std::vector<int>` 的 `CostMatrix`、搜索策略枚举 `SolveMode` 与结果结构 `AssignmentResult`；`solve_contract.hpp` 约定进度事件、取消检查与求解结果（`SolveEvent`、`SolveControl`、`SolveOutcome`）；`performance.hpp` 定义性能对比结果与方案合法性校验。 |
 | `input/` | `cost_input.hpp`、`cost_input.cpp` | 从文件、标准输入流或交互终端读取 `n`、`m` 及非负整数费用矩阵，校验 `n >= m > 0` 与格式完整性。 |
 | `solver/` | `assignment_solver.hpp`、`assignment_solver.cpp` | 状态空间树求解器（`naive` / `prune` / `bnb` / `astar`）与动态列最小下界计算。 |
 | `output/` | `assignment_output.hpp`、`assignment_output.cpp` | 打印 1-based 费用矩阵、最佳任务分配方案、最小总费用以及多策略节点统计对比表。 |
 | `app/` | `main.cpp`、`gui_main.cpp` | 命令行入口（文件参数、管道重定向、交互菜单）与图形界面入口（`b5_gui` 目标）。 |
-| `ui/` | `cost_input_page.*`、`result_page.*`、`main_window.*`、`page_style.hpp` | 成员 1 的矩阵录入页与结果页；成员 3 的主窗口（接入录入页、结果页，预留搜索面板与性能对比页签）。 |
-| `tests/` | `test_b5_assignment.cpp`、`test_member1_pages.cpp`、`test_member3_window.cpp` | 求解器核心自测、成员 1 页面测试、成员 3 主窗口测试（后两者需要 Qt，`QT_QPA_PLATFORM=offscreen`）。 |
+| `ui/` | `cost_input_page.*`、`result_page.*`、`main_window.*`、`performance_page.*`、`page_style.hpp` | 成员 1 的矩阵录入页与结果页；成员 3 的主窗口（接入录入页、结果页，预留搜索面板页签）与性能对比页。 |
+| `tests/` | `test_b5_assignment.cpp`、`test_member1_pages.cpp`、`test_member3_performance.cpp`、`test_member3_window.cpp` | 求解器核心自测、成员 1 页面测试、成员 3 性能对比自测、成员 3 主窗口测试（后两者中的 Qt 测试使用 `QT_QPA_PLATFORM=offscreen`）。 |
 | `data/` | `assignment.txt` | 4 人、3 项任务的默认费用样例。 |
 
 ## 样例数据与预期结果
@@ -70,7 +70,7 @@ python -X utf8 tools/ci/run_cpp_checks.py --mode qt-cmake
 
 ## 图形界面（B5 GUI）
 
-- 主窗口 `b5::MainWindow`（`ui/main_window.hpp/.cpp`）：顶部选择搜索策略、点击「求解」/「取消」；页签为「矩阵与结果」（左：成员 1 的矩阵录入页；右：成员 1 的结果页）、「搜索过程」（成员 2 的搜索面板，接入前显示占位提示）、「性能对比」（后续接入）。
+- 主窗口 `b5::MainWindow`（`ui/main_window.hpp/.cpp`）：顶部选择搜索策略、点击「求解」/「取消」；页签为「矩阵与结果」（左：成员 1 的矩阵录入页；右：成员 1 的结果页）、「搜索过程」（成员 2 的搜索面板，接入前显示占位提示）、「性能对比」（四种策略的最优费用、节点计数与中位数耗时，见下文「性能对比」）。
 - 图形入口 `app/gui_main.cpp`，CMake 目标 `b5_gui`；命令行程序 `b5_assignment`、核心库 `b5_core`、Qt 组件库 `b5_qt_components`、测试都保持独立目标。
 - 构建与运行（仓库根目录）：
 
@@ -153,6 +153,15 @@ SolveOutcome solveAssignment(const CostMatrix& cost, SolveMode mode, const Solve
 
 ### 主窗口（成员 3）
 
-- `b5::MainWindow`（`ui/main_window.hpp`）提供 `costInputPage()`、`resultPage()`、`currentMode()`、`isSolving()`、`setSearchPanel(QWidget*)`，信号 `solveStarted(SolveMode)`、`solveFinished(SolveStatus)`。
+- `b5::MainWindow`（`ui/main_window.hpp`）提供 `costInputPage()`、`resultPage()`、`performancePage()`、`currentMode()`、`isSolving()`、`setSearchPanel(QWidget*)`，信号 `solveStarted(SolveMode)`、`solveFinished(SolveStatus)`。
 - 成员 2 的搜索面板完成后由 `setSearchPanel()` 接入「搜索过程」页签；未接入时显示占位提示。
 - 求解在后台线程执行；运行中禁用策略选择与录入页、只允许取消；窗口关闭时请求取消并等待后台任务结束再销毁。
+
+### 性能对比（成员 3）
+
+- 核心在 [`model/performance.hpp`](model/performance.hpp) 与 [`model/performance.cpp`](model/performance.cpp)：
+  - `validateAssignment(cost, result, error)` 独立校验方案：任务数量、人员范围与唯一性、方案总费用等于 `result.minCost`；
+  - `runPerformanceComparison(snapshot, options, cancelRequested, onStrategyFinished)` 用**同一份矩阵快照**依次运行 `naive` / `prune` / `bnb` / `astar`，只对 `solveAssignment` 调用本身计时（不含矩阵读取、界面刷新与过程展示），每个策略重复 `options.repetitions` 次取中位数；单次耗时超过 `options.timeoutMilliseconds` 记为该策略「超时」并跳过剩余重复；`cancelRequested` 返回 true 后当前与后续策略标为「取消」；
+  - `PerformanceReport` 汇总四种策略的最优费用是否一致、完成策略的方案是否全部合法、是否存在并列最优方案（多个策略给出不同方案但费用相同），供界面摘要显示。
+- 界面 [`ui/performance_page.hpp`](ui/performance_page.hpp) / [`.cpp`](ui/performance_page.cpp)：顶部设置重复次数（1–20，默认 5）与单次超时（100–600000 ms，默认 30000），点击「开始对比」由主窗口取矩阵快照后启动后台线程；表格列出策略、状态、最优费用、展开节点、剪枝分支、生成节点、中位数耗时与方案校验；取消、超时与失败分别标记，不混入完成结果；页面关闭时请求取消并等待后台线程结束。
+- 受控求解入口合入前，超时与取消只能在单次同步求解返回后判定；成员 2 的受控入口合入后可改为按节点检查，及时中断当前策略。

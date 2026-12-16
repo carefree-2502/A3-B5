@@ -64,6 +64,15 @@ _STANDALONE_SUITES: list[dict[str, object]] = [
         ],
         "includes": ["B5"],
     },
+    {
+        "name": "B5 成员 3 性能对比自测 (PerformanceBenchmark)",
+        "sources": [
+            "B5/tests/test_member3_performance.cpp",
+            "B5/model/performance.cpp",
+            "B5/solver/assignment_solver.cpp",
+        ],
+        "includes": ["B5"],
+    },
 ]
 
 

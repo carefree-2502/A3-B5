@@ -2,6 +2,7 @@
 
 #include "cost_input_page.hpp"
 #include "page_style.hpp"
+#include "performance_page.hpp"
 #include "result_page.hpp"
 #include "solver/assignment_solver.hpp"
 
@@ -48,6 +49,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 MainWindow::~MainWindow() {
     // 窗口关闭或析构时先请求取消，再等待后台线程结束，避免访问已销毁的对象。
     cancelRequested_.store(true);
+    if (performancePage_ != nullptr) {
+        performancePage_->requestCancel();
+    }
     if (worker_.joinable()) {
         worker_.join();
     }
@@ -125,18 +129,13 @@ void MainWindow::setupUi() {
     searchStack_->setObjectName(QStringLiteral("searchPanelHost"));
     searchStack_->addWidget(searchPlaceholder_);
 
-    auto* performancePlaceholder = new QLabel(
-        tr("性能对比页尚未接入：同一批矩阵对比四种策略的节点数与耗时。"),
-        central);
-    performancePlaceholder->setObjectName(QStringLiteral("performancePlaceholder"));
-    performancePlaceholder->setAlignment(Qt::AlignCenter);
-    performancePlaceholder->setWordWrap(true);
+    performancePage_ = new PerformancePage(central);
 
     auto* tabs = new QTabWidget(central);
     tabs->setObjectName(QStringLiteral("mainTabs"));
     tabs->addTab(solveSplitter, tr("矩阵与结果"));
     tabs->addTab(searchStack_, tr("搜索过程"));
-    tabs->addTab(performancePlaceholder, tr("性能对比"));
+    tabs->addTab(performancePage_, tr("性能对比"));
     layout->addWidget(tabs, 1);
 
     statusLabel_ = new QLabel(
@@ -150,6 +149,10 @@ void MainWindow::setupUi() {
     connect(solveButton_, &QPushButton::clicked, this, &MainWindow::startSolve);
     connect(cancelButton_, &QPushButton::clicked, this, &MainWindow::requestCancel);
     connect(inputPage_, &CostInputPage::matrixChanged, this, &MainWindow::onMatrixChanged);
+    connect(performancePage_, &PerformancePage::comparisonRequested, this,
+            &MainWindow::startComparison);
+    connect(performancePage_, &PerformancePage::runningChanged, this,
+            [this](bool) { updateControls(); });
 
     updateControls();
 }
@@ -177,6 +180,10 @@ void MainWindow::setSearchPanel(QWidget* panel) {
 
 void MainWindow::startSolve() {
     if (solving_.load()) {
+        return;
+    }
+    if (performancePage_ != nullptr && performancePage_->isRunning()) {
+        statusLabel_->setText(tr("性能对比进行中，请等待完成或取消后再求解。"));
         return;
     }
 
@@ -216,6 +223,20 @@ void MainWindow::startSolve() {
     });
 }
 
+void MainWindow::startComparison() {
+    if (solving_.load() || performancePage_ == nullptr || performancePage_->isRunning()) {
+        return;
+    }
+    // 性能对比同样只使用矩阵快照；取得快照失败时在性能对比页给出原因。
+    QString error;
+    const std::optional<CostMatrix> snapshot = inputPage_->matrixSnapshot(error);
+    if (!snapshot.has_value()) {
+        performancePage_->setStatusMessage(tr("无法开始性能对比：%1").arg(error));
+        return;
+    }
+    performancePage_->startComparison(*snapshot);
+}
+
 void MainWindow::requestCancel() {
     if (!solving_.load()) {
         return;
@@ -237,10 +258,15 @@ void MainWindow::onMatrixChanged() {
 
 void MainWindow::updateControls() {
     const bool solving = solving_.load();
-    inputPage_->setEditingLocked(solving);
-    modeCombo_->setEnabled(!solving);
-    solveButton_->setEnabled(!solving);
+    const bool benchmarking = performancePage_ != nullptr && performancePage_->isRunning();
+    const bool busy = solving || benchmarking;
+    inputPage_->setEditingLocked(busy);
+    modeCombo_->setEnabled(!busy);
+    solveButton_->setEnabled(!busy);
     cancelButton_->setEnabled(solving);
+    if (performancePage_ != nullptr) {
+        performancePage_->setStartEnabled(!solving);
+    }
 }
 
 void MainWindow::finishSolve(const AssignmentResult& result, bool cancelledAtReturn, SolveMode mode) {

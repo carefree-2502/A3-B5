@@ -17,6 +17,7 @@ class QStackedWidget;
 namespace b5 {
 
 class CostInputPage;
+class PerformancePage;
 class ResultPage;
 
 // 主窗口：接入成员 1 的矩阵录入页与结果页、成员 2 的搜索面板（预留接口），
@@ -30,6 +31,7 @@ public:
 
     CostInputPage* costInputPage() const { return inputPage_; }
     ResultPage* resultPage() const { return resultPage_; }
+    PerformancePage* performancePage() const { return performancePage_; }
 
     // 当前选中的搜索策略；读取策略下拉框的数据。
     SolveMode currentMode() const;
@@ -48,6 +50,7 @@ signals:
 private:
     void setupUi();
     void startSolve();
+    void startComparison();
     void requestCancel();
     void onMatrixChanged();
     void updateControls();
@@ -55,6 +58,7 @@ private:
 
     CostInputPage* inputPage_ = nullptr;
     ResultPage* resultPage_ = nullptr;
+    PerformancePage* performancePage_ = nullptr;
     QComboBox* modeCombo_ = nullptr;
     QPushButton* solveButton_ = nullptr;
     QPushButton* cancelButton_ = nullptr;

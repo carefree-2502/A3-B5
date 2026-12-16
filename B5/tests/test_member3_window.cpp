@@ -1,8 +1,11 @@
-// 成员 3 主窗口测试：验证策略选择、后台求解与界面锁定、矩阵修改清除旧结果、错误提示和搜索面板接入。
+// 成员 3 主窗口测试：验证策略选择、后台求解与界面锁定、矩阵修改清除旧结果、错误提示、
+// 性能对比页和搜索面板接入。
 #include "model/assignment_result.hpp"
+#include "model/performance.hpp"
 #include "model/solve_contract.hpp"
 #include "ui/cost_input_page.hpp"
 #include "ui/main_window.hpp"
+#include "ui/performance_page.hpp"
 #include "ui/result_page.hpp"
 
 #include <QApplication>
@@ -12,11 +15,13 @@
 #include <QEventLoop>
 #include <QLabel>
 #include <QPushButton>
+#include <QSpinBox>
 #include <QStackedWidget>
 #include <QTableWidget>
 #include <QThread>
 
 #include <cstdlib>
+#include <functional>
 #include <iostream>
 #include <stdexcept>
 
@@ -35,11 +40,11 @@ Widget& control(const QWidget& root, const char* name) {
     return *found;
 }
 
-// 等待后台求解结束并处理排队到界面线程的完成回调。
-bool waitUntilIdle(const b5::MainWindow& window, int timeoutMs = 10000) {
+// 等待条件成立并处理排队到界面线程的事件；超时返回 false。
+bool waitUntil(const std::function<bool()>& predicate, int timeoutMs = 10000) {
     QElapsedTimer timer;
     timer.start();
-    while (window.isSolving()) {
+    while (!predicate()) {
         if (timer.elapsed() > timeoutMs) {
             return false;
         }
@@ -47,6 +52,11 @@ bool waitUntilIdle(const b5::MainWindow& window, int timeoutMs = 10000) {
         QThread::msleep(1);
     }
     return true;
+}
+
+// 等待后台求解或性能对比结束并处理排队到界面线程的完成回调。
+bool waitUntilIdle(const b5::MainWindow& window, int timeoutMs = 10000) {
+    return waitUntil([&window]() { return !window.isSolving(); }, timeoutMs);
 }
 
 void runWindowChecks() {
@@ -106,6 +116,34 @@ void runWindowChecks() {
     require(!window.isSolving() && input->isEnabled(), "空费用矩阵不应进入求解");
     require(control<QLabel>(*result, "resultStatus").text().contains(QStringLiteral("未填写")),
             "应提示尚未填写的单元格");
+
+    // 性能对比页：重新导入样例后点击「开始对比」，四种策略都应完成、费用一致且方案合法。
+    require(input->importFile(QStringLiteral("B5/data/assignment.txt"), error),
+            "应能重新导入 4×3 样例");
+    b5::PerformancePage* performance = window.performancePage();
+    require(performance != nullptr, "主窗口必须接入性能对比页");
+    control<QSpinBox>(window, "benchmarkRepetitions").setValue(2);
+    control<QPushButton>(window, "startBenchmark").click();
+    require(waitUntil([performance]() { return !performance->isRunning(); }), "性能对比超时");
+    const b5::PerformanceReport& benchmark = performance->report();
+    require(benchmark.rows.size() == 4u && benchmark.completedCount == 4,
+            "四种策略都应完成性能对比");
+    require(benchmark.costsAgree && benchmark.commonMinCost == 9,
+            "四种策略的最优费用应一致且等于 9");
+    require(benchmark.allPlansValid, "四种策略的方案都应通过校验");
+    auto& benchmarkTable = control<QTableWidget>(window, "benchmarkTable");
+    require(benchmarkTable.rowCount() == 4, "性能对比表应有四行");
+    for (int row = 0; row < 4; ++row) {
+        require(benchmarkTable.item(row, 2)->text() == QStringLiteral("9"),
+                "性能对比表的最优费用应为 9");
+        require(benchmarkTable.item(row, 7)->text() == QStringLiteral("合法"),
+                "性能对比表的方案校验应为合法");
+    }
+    require(control<QLabel>(window, "benchmarkSummary")
+                .text()
+                .contains(QStringLiteral("最优费用一致：9")),
+            "性能对比摘要应显示最优费用一致");
+    require(input->isEnabled() && solveButton.isEnabled(), "性能对比结束后应恢复操作");
 
     // 成员 2 的搜索面板接入点：传入面板后显示它，传回 nullptr 恢复占位。
     auto* searchStack = window.findChild<QStackedWidget*>(QStringLiteral("searchPanelHost"));

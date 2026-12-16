@@ -19,6 +19,8 @@ target_compile_options(b5_compile_options INTERFACE
 add_library(b5_core STATIC
     model/assignment_result.hpp
     model/cost_matrix.hpp
+    model/performance.cpp
+    model/performance.hpp
     model/solve_contract.hpp
     input/cost_input.cpp
     input/cost_input.hpp
@@ -39,6 +41,12 @@ target_link_libraries(test_b5_assignment PRIVATE b5_core)
 add_test(NAME B5AssignmentTests COMMAND test_b5_assignment)
 set_tests_properties(B5AssignmentTests PROPERTIES WORKING_DIRECTORY "${B5_REPO_ROOT}")
 
+# 成员 3 性能对比核心自测：纯 C++，不依赖 Qt
+add_executable(test_member3_performance tests/test_member3_performance.cpp)
+target_link_libraries(test_member3_performance PRIVATE b5_core)
+add_test(NAME B5PerformanceTests COMMAND test_member3_performance)
+set_tests_properties(B5PerformanceTests PROPERTIES WORKING_DIRECTORY "${B5_REPO_ROOT}")
+
 # Qt 页面库：页面源码合入后自动纳入构建与 CTest，避免界面代码游离在 CI 之外
 set(B5_UI_SOURCES
     ui/cost_input_page.cpp
@@ -46,6 +54,8 @@ set(B5_UI_SOURCES
     ui/page_style.hpp
     ui/result_page.cpp
     ui/result_page.hpp
+    ui/performance_page.cpp
+    ui/performance_page.hpp
     ui/main_window.cpp
     ui/main_window.hpp
 )
