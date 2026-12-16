@@ -19,6 +19,7 @@ target_compile_options(b5_compile_options INTERFACE
 add_library(b5_core STATIC
     model/assignment_result.hpp
     model/cost_matrix.hpp
+    model/solve_contract.hpp
     input/cost_input.cpp
     input/cost_input.hpp
     solver/assignment_solver.cpp
@@ -45,18 +46,39 @@ set(B5_UI_SOURCES
     ui/page_style.hpp
     ui/result_page.cpp
     ui/result_page.hpp
+    ui/main_window.cpp
+    ui/main_window.hpp
 )
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ui/cost_input_page.cpp")
     set(CMAKE_AUTOMOC ON)
     find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    # 主窗口在后台线程中求解，Windows 的 MinGW 与 Linux 都需要线程库支持。
+    find_package(Threads REQUIRED)
 
     add_library(b5_qt_components STATIC ${B5_UI_SOURCES})
-    target_link_libraries(b5_qt_components PUBLIC b5_core Qt6::Widgets)
+    target_link_libraries(b5_qt_components PUBLIC b5_core Qt6::Widgets Threads::Threads)
+
+    # B5 图形界面程序：与命令行程序、核心库、测试各自独立成目标
+    add_executable(b5_gui app/gui_main.cpp)
+    target_link_libraries(b5_gui PRIVATE b5_qt_components)
+    # 把样例矩阵复制到可执行文件旁，界面上的“加载样例”在构建目录也能直接找到
+    add_custom_command(TARGET b5_gui POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/data" "$<TARGET_FILE_DIR:b5_gui>/data"
+    )
 
     add_executable(test_member1_pages tests/test_member1_pages.cpp)
     target_link_libraries(test_member1_pages PRIVATE b5_qt_components)
     add_test(NAME B5PagesTests COMMAND test_member1_pages)
     set_tests_properties(B5PagesTests PROPERTIES
+        WORKING_DIRECTORY "${B5_REPO_ROOT}"
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    )
+
+    add_executable(test_member3_window tests/test_member3_window.cpp)
+    target_link_libraries(test_member3_window PRIVATE b5_qt_components)
+    add_test(NAME B5WindowTests COMMAND test_member3_window)
+    set_tests_properties(B5WindowTests PROPERTIES
         WORKING_DIRECTORY "${B5_REPO_ROOT}"
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )

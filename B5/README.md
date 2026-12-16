@@ -11,12 +11,13 @@
 
 | 目录 | 主要文件 | 职责 |
 | --- | --- | --- |
-| `model/` | `cost_matrix.hpp`、`assignment_result.hpp` | 基于单块一维 `std::vector<int>` 的 `CostMatrix`、搜索策略枚举 `SolveMode` 与结果结构 `AssignmentResult`。 |
+| `model/` | `cost_matrix.hpp`、`assignment_result.hpp`、`solve_contract.hpp` | 基于单块一维 `std::vector<int>` 的 `CostMatrix`、搜索策略枚举 `SolveMode` 与结果结构 `AssignmentResult`；`solve_contract.hpp` 约定进度事件、取消检查与求解结果（`SolveEvent`、`SolveControl`、`SolveOutcome`）。 |
 | `input/` | `cost_input.hpp`、`cost_input.cpp` | 从文件、标准输入流或交互终端读取 `n`、`m` 及非负整数费用矩阵，校验 `n >= m > 0` 与格式完整性。 |
 | `solver/` | `assignment_solver.hpp`、`assignment_solver.cpp` | 状态空间树求解器（`naive` / `prune` / `bnb` / `astar`）与动态列最小下界计算。 |
 | `output/` | `assignment_output.hpp`、`assignment_output.cpp` | 打印 1-based 费用矩阵、最佳任务分配方案、最小总费用以及多策略节点统计对比表。 |
-| `app/` | `main.cpp` | 双模式命令行入口：支持文件参数、管道重定向以及无参交互终端菜单。 |
-| `tests/` | `test_b5_assignment.cpp` | 独立 C++17 单元测试（覆盖一维布局、官方样例剪枝递减、防溢出、随机差分与异常拦截）。 |
+| `app/` | `main.cpp`、`gui_main.cpp` | 命令行入口（文件参数、管道重定向、交互菜单）与图形界面入口（`b5_gui` 目标）。 |
+| `ui/` | `cost_input_page.*`、`result_page.*`、`main_window.*`、`page_style.hpp` | 成员 1 的矩阵录入页与结果页；成员 3 的主窗口（接入录入页、结果页，预留搜索面板与性能对比页签）。 |
+| `tests/` | `test_b5_assignment.cpp`、`test_member1_pages.cpp`、`test_member3_window.cpp` | 求解器核心自测、成员 1 页面测试、成员 3 主窗口测试（后两者需要 Qt，`QT_QPA_PLATFORM=offscreen`）。 |
 | `data/` | `assignment.txt` | 4 人、3 项任务的默认费用样例。 |
 
 ## 样例数据与预期结果
@@ -64,4 +65,94 @@ g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -I B5 \
 python -X utf8 tools/gates/style_gate.py --repo-hygiene
 python -X utf8 -m unittest tools/gates/test_style_gate.py -v
 python -X utf8 tools/ci/run_cpp_checks.py --mode standalone
+python -X utf8 tools/ci/run_cpp_checks.py --mode qt-cmake
 ```
+
+## 图形界面（B5 GUI）
+
+- 主窗口 `b5::MainWindow`（`ui/main_window.hpp/.cpp`）：顶部选择搜索策略、点击「求解」/「取消」；页签为「矩阵与结果」（左：成员 1 的矩阵录入页；右：成员 1 的结果页）、「搜索过程」（成员 2 的搜索面板，接入前显示占位提示）、「性能对比」（后续接入）。
+- 图形入口 `app/gui_main.cpp`，CMake 目标 `b5_gui`；命令行程序 `b5_assignment`、核心库 `b5_core`、Qt 组件库 `b5_qt_components`、测试都保持独立目标。
+- 构建与运行（仓库根目录）：
+
+```bash
+cmake -S B5 -B build/b5 -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/b5 --target b5_gui
+./build/b5/b5_gui
+ctest --test-dir build/b5 --output-on-failure
+```
+
+  - Windows 下运行 `b5_gui.exe` 需要 Qt 的 `bin` 目录在 `PATH` 中（或在 Qt Creator 里用对应 kit 运行）；构建时会把 `B5/data` 复制到可执行文件旁，界面上的「加载样例」可直接使用。
+  - 也可以 `b5_gui <费用文件>` 预载入一个矩阵文件。
+
+## 剩余工作与三人分工
+
+以现有命令行版本为起点。费用矩阵、文件与终端输入、四种求解策略、文本输出和核心单测已经完成。接下来交付 Qt 桌面界面、搜索过程演示、可复现的性能对比和完整的构建验收。
+
+### 成员 1｜矩阵录入和结果页面
+
+1. **做矩阵编辑页。** 在 `ui/cost_input_page.hpp/.cpp` 提供人数、任务数和费用表格。检查 `n >= m > 0`，费用为非负整数且在 `int` 范围内。未填写的格子提示补填，支持定位错误行列。
+2. **接入导入和随机生成。** 复用 `input/` 的文件校验逻辑，提供加载样例和导入文件。导入失败时保留当前编辑内容。随机生成支持尺寸、费用范围和种子，同一组参数和种子应生成相同矩阵。
+3. **交付已校验的矩阵。** 使用现有 `b5::CostMatrix`，向成员 3 提供矩阵快照及锁定编辑的页面接口。界面行列从 1 开始编号，底层索引沿用现有约定。
+4. **做结果页。** 在 `ui/result_page.hpp/.cpp` 显示任务、人员、单项费用、总费用和未分配人员。接收本次矩阵快照和成员 2 提供的求解状态及结果。仅在求解完成时把总费用标为最优。
+5. **验收。** 分别手工录入和导入 4×3 样例，结果页显示费用 6、2、1，合计 9，人员 4 未分配。错误文件导入、空单元格和超范围费用要给出清楚的提示。向成员 3 交付两个页面、接入说明和测试结果。
+
+### 成员 2｜求解控制和搜索过程展示
+
+1. **给现有求解器增加可选控制接口。** 在 `solver/assignment_solver.hpp/.cpp` 提供进度事件和取消检查，保留现有命令行调用方式。与成员 3 先确定数据接口，运行结果要能区分完成、取消和错误。
+2. **记录可解释的搜索事件。** 小规模输入优先展示基础回溯和分支限界的选人、回溯、发现更优方案与剪枝，提供当前费用、下界或剪枝原因所需的数据。大规模输入限制事件缓存及刷新频率，界面以统计汇总为主。
+3. **做搜索面板。** 在 `ui/search_panel.hpp/.cpp` 展示当前分配路径、已访问节点和剪枝数。小规模演示支持逐步播放、暂停和继续，取消求解由成员 3 将请求转发给求解器。
+4. **补核心回归和算法说明。** 在 `tests/` 覆盖取消、重复运行和关闭事件记录的行为。说明四种策略的时间和空间开销，写清 DFS 的进入、剪枝与评估节点，以及 A* 的出队与生成节点各自如何统计，供成员 3 写性能报告。
+5. **验收。** 原有四种策略单测继续通过，演示能看到分支限界至少剪掉一个分支，开关事件记录不改变最优费用。取消后可重新求解。向成员 3 交付控制接口、搜索面板与统计定义。
+
+### 成员 3｜主窗口、性能对比和工程交付
+
+1. **先搭建可集成的应用。** 新建 `B5/CMakeLists.txt` 和 GUI 入口，把核心库、原命令行程序、Qt 界面和测试设成独立目标。对齐现有 CI 检查，让纯 C++ 检查继续构建命令行程序，通过 CMake 构建和测试 GUI。
+2. **组装主窗口。** 在 `ui/main_window.hpp/.cpp` 接入成员 1 的录入与结果页，以及成员 2 的搜索面板。主窗口负责选择策略、在后台使用矩阵快照求解、更新界面、取消与窗口关闭时的任务清理。
+3. **接通求解状态。** 运行期间锁定输入和重复启动，完成、取消或出错后恢复操作。编辑矩阵后清除旧结果或明确标注其对应的输入，避免将旧分配显示在新矩阵上。
+4. **做性能对比。** 用同一批矩阵运行现有四种策略，展示最优费用、各策略的节点计数和求解耗时。关闭过程展示，使用同一 Release 构建重复计时并记录中位数，排除文件读取和界面刷新。对于并列最优解，对比最优费用并分别检查方案是否合法。超时或取消单独标记。
+5. **汇总验收和报告。** 收齐成员 1 的样例与种子、成员 2 的复杂度说明和节点统计口径，记录编译环境、命令、测试数据及实测结果。复核干净构建、CTest、原 CLI 和 GUI 的完整流程，提供运行说明与展示截图。
+
+### 交接顺序
+
+1. 三人先对齐矩阵快照、进度事件和求解结果的接口。成员 3 搭建 CMake 和主窗口骨架，成员 1、2 并行开发自己的模块。
+2. 先跑通「录入或导入 → 选择算法 → 求解 → 显示结果」，用 4×3 样例核对最小费用 9。
+3. 接入过程演示、取消和性能对比，再验证无效输入、并列最优解和取消后重跑，最后汇总报告。
+
+## 接口约定（成员 1 / 2 / 3 对齐，成员 3 起草）
+
+以下接口是当前代码已按之实现或预留的契约，改动前请先在 Issue 中说明。
+
+### 矩阵快照（成员 1 → 成员 3）
+
+- 入口：`std::optional<CostMatrix> CostInputPage::matrixSnapshot(QString& errorMessage)`（`ui/cost_input_page.hpp`）。
+- 返回值是**值拷贝**的快照；主窗口在点击「求解」时取一次并保存，后台线程只读这份快照，求解结束前不重新读取界面表格。
+- 开始求解前调用 `CostInputPage::setEditingLocked(true)` 锁定录入页；完成、取消或出错后解锁。
+- 任何尺寸或单元格改动都会发出 `CostInputPage::matrixChanged()`；主窗口收到后清除旧结果并提示需要重新求解，避免把旧分配显示在新矩阵上。
+
+### 进度事件与取消（成员 2 ↔ 成员 3）
+
+- 类型在 [`model/solve_contract.hpp`](model/solve_contract.hpp)：`SolveStatus`、`SolveEventKind`、`SolveEvent`、`SolveControl`、`SolveOutcome`。
+- 成员 2 在 `solver/assignment_solver.{hpp,cpp}` 实现受控入口（声明见 `model/solve_contract.hpp`）：
+
+```cpp
+SolveOutcome solveAssignment(const CostMatrix& cost, SolveMode mode, const SolveControl& control);
+```
+
+  原有两参数 `AssignmentResult solveAssignment(const CostMatrix&, SolveMode)` 保持不变，命令行程序继续使用。
+- `SolveControl::onProgress(const SolveEvent&)` 在求解线程内同步调用，**回调中不得直接操作界面对象**；界面通过排队信号刷新。
+- `SolveControl::cancelRequested()` 返回 `true` 表示请求取消；求解器应在进入下一个状态空间树节点前检查，并返回 `SolveStatus::Cancelled`（此时 `result` 可不填）。
+- 事件类型：`EnterNode` / `Backtrack` / `Prune`（`prunedByLowerBound` 区分下界剪枝与上界剪枝）/ `UpdateBest`；`SolveEvent` 带当前任务、人员、`currentCost`、`lowerBound`、`bestCost`、`hasBest` 及累计 `expandedNodes` / `prunedBranches`，足够搜索面板重建当前分配路径和统计。
+- 大规模输入可用 `progressStride`（每累计 N 个状态变化回调一次）和 `eventLimit`（回调总数上限；0 表示不限）降低刷新频率，界面以汇总统计为主。
+- 成员 2 的受控入口合入前，主窗口骨架在工作线程调用两参数 `solveAssignment`，取消请求在求解返回后生效；界面状态与信号已按上述契约接好，届时只需切换调用并接入进度事件。
+
+### 求解结果（成员 2 → 成员 3 → 成员 1）
+
+- `SolveOutcome` 区分 `Completed` / `Cancelled` / `Failed`；仅 `Completed` 时 `result` 有效，`Failed` 时 `errorMessage` 给出可显示原因。
+- 成员 1 的 `ResultPage` 提供 `setCompletedResult(matrix, result)`、`setCancelled()`、`setError(message)`、`clear()`；主窗口只在完成时以本次矩阵快照调用 `setCompletedResult`。
+- 求解完成前不显示最优费用；取消、失败或矩阵改动后清除旧结果。
+
+### 主窗口（成员 3）
+
+- `b5::MainWindow`（`ui/main_window.hpp`）提供 `costInputPage()`、`resultPage()`、`currentMode()`、`isSolving()`、`setSearchPanel(QWidget*)`，信号 `solveStarted(SolveMode)`、`solveFinished(SolveStatus)`。
+- 成员 2 的搜索面板完成后由 `setSearchPanel()` 接入「搜索过程」页签；未接入时显示占位提示。
+- 求解在后台线程执行；运行中禁用策略选择与录入页、只允许取消；窗口关闭时请求取消并等待后台任务结束再销毁。

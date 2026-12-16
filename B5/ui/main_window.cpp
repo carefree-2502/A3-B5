@@ -1,0 +1,273 @@
+#include "main_window.hpp"
+
+#include "cost_input_page.hpp"
+#include "page_style.hpp"
+#include "result_page.hpp"
+#include "solver/assignment_solver.hpp"
+
+#include <QComboBox>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMetaObject>
+#include <QPushButton>
+#include <QSplitter>
+#include <QStackedWidget>
+#include <QString>
+#include <QTabWidget>
+#include <QVBoxLayout>
+#include <QVariant>
+
+#include <optional>
+#include <utility>
+#include <vector>
+
+namespace b5 {
+namespace {
+
+// 主窗口额外外观：背景、策略下拉框与页签。页面自身的样式由 page_style 统一提供。
+const char* const kWindowExtraStyle = R"(
+    QWidget#b5Central { background-color: #edf3ef; }
+    QComboBox { background-color: #ffffff; border: 1px solid #cbdcd2; border-radius: 7px;
+        color: #142d24; min-height: 28px; padding: 3px 10px; }
+    QComboBox:focus { border-color: #408d74; }
+    QTabWidget::pane { border: 0; background: transparent; }
+    QTabBar::tab { background-color: #e3ece7; color: #375348; border: 0; border-radius: 7px;
+        padding: 6px 16px; margin-right: 6px; font-weight: 600; }
+    QTabBar::tab:selected { background-color: #21634c; color: #ffffff; }
+    QSplitter::handle { background: transparent; width: 10px; }
+    QLabel#solveStatus { color: #375348; }
+)";
+
+} // namespace
+
+MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
+    setupUi();
+}
+
+MainWindow::~MainWindow() {
+    // 窗口关闭或析构时先请求取消，再等待后台线程结束，避免访问已销毁的对象。
+    cancelRequested_.store(true);
+    if (worker_.joinable()) {
+        worker_.join();
+    }
+}
+
+void MainWindow::setupUi() {
+    setObjectName(QStringLiteral("b5MainWindow"));
+    setWindowTitle(tr("B5 最佳任务分配方案"));
+    resize(1180, 760);
+    page_style::apply(*this);
+    setStyleSheet(styleSheet() + QString::fromUtf8(kWindowExtraStyle));
+
+    auto* central = new QWidget(this);
+    central->setObjectName(QStringLiteral("b5Central"));
+    auto* layout = new QVBoxLayout(central);
+    layout->setContentsMargins(16, 14, 16, 14);
+    layout->setSpacing(10);
+
+    // 顶部工具条：选择搜索策略，触发求解或取消。
+    auto* toolbar = new QFrame(central);
+    toolbar->setProperty("role", "panel");
+    auto* toolbarLayout = new QHBoxLayout(toolbar);
+    toolbarLayout->setContentsMargins(14, 9, 14, 9);
+    toolbarLayout->setSpacing(10);
+
+    auto* modeLabel = new QLabel(tr("搜索策略"), toolbar);
+    modeLabel->setProperty("role", "sectionTitle");
+    modeCombo_ = new QComboBox(toolbar);
+    modeCombo_->setObjectName(QStringLiteral("solveMode"));
+    modeCombo_->setAccessibleName(tr("搜索策略"));
+    const std::vector<SolveMode> modes = {
+        SolveMode::NaiveDfs, SolveMode::CostPrunedDfs,
+        SolveMode::BranchAndBoundDfs, SolveMode::BestFirstAStar,
+    };
+    for (const SolveMode mode : modes) {
+        modeCombo_->addItem(QString::fromUtf8(solveModeName(mode)), static_cast<int>(mode));
+    }
+    modeCombo_->setCurrentIndex(2); // 默认 DFS 分支限界
+    modeCombo_->setMinimumWidth(300);
+
+    solveButton_ = new QPushButton(tr("求解"), toolbar);
+    solveButton_->setObjectName(QStringLiteral("solveButton"));
+    solveButton_->setProperty("role", "primary");
+    cancelButton_ = new QPushButton(tr("取消"), toolbar);
+    cancelButton_->setObjectName(QStringLiteral("cancelButton"));
+
+    toolbarLayout->addWidget(modeLabel);
+    toolbarLayout->addWidget(modeCombo_);
+    toolbarLayout->addStretch(1);
+    toolbarLayout->addWidget(cancelButton_);
+    toolbarLayout->addWidget(solveButton_);
+    layout->addWidget(toolbar);
+
+    inputPage_ = new CostInputPage(central);
+    resultPage_ = new ResultPage(central);
+
+    auto* solveSplitter = new QSplitter(Qt::Horizontal, central);
+    solveSplitter->setObjectName(QStringLiteral("solveSplitter"));
+    solveSplitter->addWidget(inputPage_);
+    solveSplitter->addWidget(resultPage_);
+    solveSplitter->setStretchFactor(0, 1);
+    solveSplitter->setStretchFactor(1, 1);
+
+    // 搜索过程页：成员 2 的搜索面板完成前显示占位提示，完成后面板由 setSearchPanel 接入。
+    searchPlaceholder_ = new QLabel(
+        tr("搜索过程面板尚未接入（成员 2 的 ui/search_panel）。\n"
+           "主窗口已预留 setSearchPanel() 接口，接入后这里显示当前分配路径、"
+           "已访问节点数与剪枝数。"),
+        central);
+    searchPlaceholder_->setObjectName(QStringLiteral("searchPlaceholder"));
+    searchPlaceholder_->setAlignment(Qt::AlignCenter);
+    searchPlaceholder_->setWordWrap(true);
+
+    searchStack_ = new QStackedWidget(central);
+    searchStack_->setObjectName(QStringLiteral("searchPanelHost"));
+    searchStack_->addWidget(searchPlaceholder_);
+
+    auto* performancePlaceholder = new QLabel(
+        tr("性能对比页尚未接入：同一批矩阵对比四种策略的节点数与耗时。"),
+        central);
+    performancePlaceholder->setObjectName(QStringLiteral("performancePlaceholder"));
+    performancePlaceholder->setAlignment(Qt::AlignCenter);
+    performancePlaceholder->setWordWrap(true);
+
+    auto* tabs = new QTabWidget(central);
+    tabs->setObjectName(QStringLiteral("mainTabs"));
+    tabs->addTab(solveSplitter, tr("矩阵与结果"));
+    tabs->addTab(searchStack_, tr("搜索过程"));
+    tabs->addTab(performancePlaceholder, tr("性能对比"));
+    layout->addWidget(tabs, 1);
+
+    statusLabel_ = new QLabel(
+        tr("就绪：在左侧填写或导入费用矩阵，选择策略后点击「求解」。"), central);
+    statusLabel_->setObjectName(QStringLiteral("solveStatus"));
+    statusLabel_->setWordWrap(true);
+    layout->addWidget(statusLabel_);
+
+    setCentralWidget(central);
+
+    connect(solveButton_, &QPushButton::clicked, this, &MainWindow::startSolve);
+    connect(cancelButton_, &QPushButton::clicked, this, &MainWindow::requestCancel);
+    connect(inputPage_, &CostInputPage::matrixChanged, this, &MainWindow::onMatrixChanged);
+
+    updateControls();
+}
+
+SolveMode MainWindow::currentMode() const {
+    return static_cast<SolveMode>(modeCombo_->currentData().toInt());
+}
+
+void MainWindow::setSearchPanel(QWidget* panel) {
+    if (searchPanel_ == panel) {
+        return;
+    }
+    if (searchPanel_ != nullptr) {
+        searchStack_->removeWidget(searchPanel_);
+        searchPanel_->deleteLater();
+    }
+    searchPanel_ = panel;
+    if (searchPanel_ == nullptr) {
+        searchStack_->setCurrentWidget(searchPlaceholder_);
+        return;
+    }
+    searchStack_->addWidget(searchPanel_);
+    searchStack_->setCurrentWidget(searchPanel_);
+}
+
+void MainWindow::startSolve() {
+    if (solving_.load()) {
+        return;
+    }
+
+    // 取一次矩阵快照：之后即使界面被改动，本次求解也只读这份快照。
+    QString error;
+    const std::optional<CostMatrix> snapshot = inputPage_->matrixSnapshot(error);
+    if (!snapshot.has_value()) {
+        resultPage_->setError(error);
+        statusLabel_->setText(tr("无法开始求解：%1").arg(error));
+        return;
+    }
+
+    if (worker_.joinable()) {
+        worker_.join();
+    }
+
+    snapshot_ = *snapshot;
+    activeMode_ = currentMode();
+    cancelRequested_.store(false);
+    solving_.store(true);
+    updateControls();
+    resultPage_->clear();
+    statusLabel_->setText(tr("求解中（%1）…").arg(QString::fromUtf8(solveModeName(activeMode_))));
+    emit solveStarted(activeMode_);
+
+    const CostMatrix workerSnapshot = snapshot_;
+    const SolveMode mode = activeMode_;
+    worker_ = std::thread([this, workerSnapshot, mode]() {
+        // 成员 2 提供受控入口后，这里改用 solveAssignment(snapshot, mode, control)，
+        // 以便接收进度事件并即时响应取消；当前先用同步入口，取消请求在求解返回后生效。
+        const AssignmentResult result = solveAssignment(workerSnapshot, mode);
+        const bool cancelled = cancelRequested_.load();
+        QMetaObject::invokeMethod(
+            this,
+            [this, result, cancelled, mode]() { finishSolve(result, cancelled, mode); },
+            Qt::QueuedConnection);
+    });
+}
+
+void MainWindow::requestCancel() {
+    if (!solving_.load()) {
+        return;
+    }
+    if (!cancelRequested_.exchange(true)) {
+        cancelButton_->setEnabled(false);
+        statusLabel_->setText(tr("已请求取消，等待当前求解返回…"));
+    }
+}
+
+void MainWindow::onMatrixChanged() {
+    if (solving_.load()) {
+        return;
+    }
+    // 矩阵被编辑后旧结果不再对应当前输入，必须清除并提示重新求解。
+    resultPage_->clear();
+    statusLabel_->setText(tr("费用矩阵已修改，请重新求解。"));
+}
+
+void MainWindow::updateControls() {
+    const bool solving = solving_.load();
+    inputPage_->setEditingLocked(solving);
+    modeCombo_->setEnabled(!solving);
+    solveButton_->setEnabled(!solving);
+    cancelButton_->setEnabled(solving);
+}
+
+void MainWindow::finishSolve(const AssignmentResult& result, bool cancelledAtReturn, SolveMode mode) {
+    if (worker_.joinable()) {
+        worker_.join();
+    }
+    solving_.store(false);
+    cancelRequested_.store(false);
+
+    SolveStatus status = SolveStatus::Completed;
+    if (cancelledAtReturn) {
+        status = SolveStatus::Cancelled;
+        resultPage_->setCancelled();
+        statusLabel_->setText(tr("求解已取消。"));
+    } else if (!result.feasible) {
+        status = SolveStatus::Failed;
+        resultPage_->setError(tr("求解失败：费用矩阵无效或不存在可行方案。"));
+        statusLabel_->setText(tr("求解失败。"));
+    } else {
+        resultPage_->setCompletedResult(snapshot_, result);
+        statusLabel_->setText(tr("求解完成（%1）：最小总费用 %2。")
+                                  .arg(QString::fromUtf8(solveModeName(mode)))
+                                  .arg(result.minCost));
+    }
+
+    updateControls();
+    emit solveFinished(status);
+}
+
+} // namespace b5
