@@ -11,12 +11,14 @@
 
 | 目录 | 主要文件 | 职责 |
 | --- | --- | --- |
-| `model/` | `cost_matrix.hpp`、`assignment_result.hpp` | 基于单块一维 `std::vector<int>` 的 `CostMatrix`、搜索策略枚举 `SolveMode` 与结果结构 `AssignmentResult`。 |
+| `model/` | `cost_matrix.hpp`、`assignment_result.hpp` | 基于单块一维 `std::vector<int>` 的 `CostMatrix`、搜索策略枚举 `SolveMode`、结果结构 `AssignmentResult` 与成员 2 新增的 `SolveStatus` / `SearchEvent` 等事件类型。 |
 | `input/` | `cost_input.hpp`、`cost_input.cpp` | 从文件、标准输入流或交互终端读取 `n`、`m` 及非负整数费用矩阵，校验 `n >= m > 0` 与格式完整性。 |
-| `solver/` | `assignment_solver.hpp`、`assignment_solver.cpp` | 状态空间树求解器（`naive` / `prune` / `bnb` / `astar`）与动态列最小下界计算。 |
+| `solver/` | `assignment_solver.hpp`、`assignment_solver.cpp` | 状态空间树求解器（`naive` / `prune` / `bnb` / `astar`）、动态列最小下界计算，以及成员 2 的 `SolveOptions` 控制接口（取消检查、搜索事件、缓存上限）。 |
 | `output/` | `assignment_output.hpp`、`assignment_output.cpp` | 打印 1-based 费用矩阵、最佳任务分配方案、最小总费用以及多策略节点统计对比表。 |
+| `ui/` | `cost_input_page.hpp/.cpp`、`result_page.hpp/.cpp`、`search_panel.hpp/.cpp`、`page_style.hpp` | 成员 1 的矩阵录入/结果页面与成员 2 的搜索过程面板（路径、节点统计、逐事件回放与取消信号）。 |
 | `app/` | `main.cpp` | 双模式命令行入口：支持文件参数、管道重定向以及无参交互终端菜单。 |
-| `tests/` | `test_b5_assignment.cpp` | 独立 C++17 单元测试（覆盖一维布局、官方样例剪枝递减、防溢出、随机差分与异常拦截）。 |
+| `tests/` | `test_b5_assignment.cpp`、`test_member1_pages.cpp`、`test_member2_solver_control.cpp`、`test_member2_search_panel.cpp` | 核心求解器回归、成员 1 页面 offscreen 测试、成员 2 控制接口/事件回归与搜索面板 offscreen 测试。 |
+| `docs/` | `member2_search_design.md` | 成员 2 交付说明：状态与事件语义、节点统计口径、四策略时间/空间开销、面板接口与成员 3 集成步骤。 |
 | `data/` | `assignment.txt` | 4 人、3 项任务的默认费用样例。 |
 
 ## 样例数据与预期结果
@@ -58,10 +60,29 @@ g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -I B5 \
 ./build/b5_assignment.exe
 ```
 
+## 成员 2：求解控制、搜索事件与搜索面板
+
+原有两参 `solveAssignment(cost, mode)` 保持不变；需要取消检查或搜索事件时传入 `b5::SolveOptions`：
+
+```cpp
+b5::SolveOptions options;
+options.recordEvents = true;      // 默认 false，不改变原搜索路径与统计
+options.maxEvents = 1024;         // 0 表示不限；超出后截断并置 eventsTruncated
+options.shouldCancel = []() { return cancelFlag.load(); };
+options.onEvent = [](const b5::SearchEvent& event) { /* 记录或转发到 GUI 线程 */ };
+b5::AssignmentResult result = b5::solveAssignment(matrix, mode, options);
+```
+
+- `result.status` 区分 `Completed` / `Cancelled` / `InvalidInput`；取消时 `feasible = false`，已找到的方案仅作展示，不保证最优。
+- 事件包括 `EnterNode`、`ChoosePerson`、`Backtrack`、`NewBest`、`Prune`，携带当前费用、下界、剪枝原因、路径前缀与节点统计快照。
+- `b5::SearchPanel` 展示当前分配路径、节点统计与事件日志，支持逐步播放、暂停、继续、单步；点击“取消求解”只发出 `cancelRequested` 信号，由主窗口转发给求解器。
+- 完整接口、统计口径与成员 3 集成说明见 [`docs/member2_search_design.md`](docs/member2_search_design.md)。
+
 ## 门禁与自测
 
 ```bash
 python -X utf8 tools/gates/style_gate.py --repo-hygiene
 python -X utf8 -m unittest tools/gates/test_style_gate.py -v
 python -X utf8 tools/ci/run_cpp_checks.py --mode standalone
+python -X utf8 tools/ci/run_cpp_checks.py --mode qt-cmake
 ```
