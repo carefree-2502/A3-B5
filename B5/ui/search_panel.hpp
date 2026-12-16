@@ -61,11 +61,11 @@ private:
 
     QLabel* modeLabel_ = nullptr;
     QLabel* status_ = nullptr;
-    QLabel* visitedNodes_ = nullptr;
-    QLabel* generatedNodes_ = nullptr;
-    QLabel* prunedNodes_ = nullptr;
-    QLabel* currentCost_ = nullptr;
-    QLabel* bestCost_ = nullptr;
+    QLabel* visitedNodesLabel_ = nullptr;
+    QLabel* generatedNodesLabel_ = nullptr;
+    QLabel* prunedNodesLabel_ = nullptr;
+    QLabel* currentCostLabel_ = nullptr;
+    QLabel* bestCostLabel_ = nullptr;
     QTableWidget* pathTable_ = nullptr;
     QPlainTextEdit* eventLog_ = nullptr;
     QPushButton* playButton_ = nullptr;

@@ -90,8 +90,8 @@ SearchPanel::SearchPanel(QWidget* parent) : QWidget(parent) {
     status_->setWordWrap(true);
     status_->setTextFormat(Qt::PlainText);
     summaryLayout->addWidget(status_, 1);
-    summaryLayout->addWidget(makeCostMetric(tr("当前费用"), "currentCost", currentCost_));
-    summaryLayout->addWidget(makeCostMetric(tr("当前最优"), "bestCost", bestCost_));
+    summaryLayout->addWidget(makeCostMetric(tr("当前费用"), "currentCost", currentCostLabel_));
+    summaryLayout->addWidget(makeCostMetric(tr("当前最优"), "bestCost", bestCostLabel_));
     layout->addWidget(summary);
 
     // 节点统计
@@ -105,9 +105,9 @@ SearchPanel::SearchPanel(QWidget* parent) : QWidget(parent) {
     statsLayout->addWidget(statsTitle);
     auto* statsRow = new QHBoxLayout;
     statsRow->setSpacing(16);
-    statsRow->addWidget(makeStatMetric(tr("已访问节点"), "visitedNodes", visitedNodes_));
-    statsRow->addWidget(makeStatMetric(tr("累计生成/评估"), "generatedNodes", generatedNodes_));
-    statsRow->addWidget(makeStatMetric(tr("剪枝分支"), "prunedNodes", prunedNodes_));
+    statsRow->addWidget(makeStatMetric(tr("已访问节点"), "visitedNodes", visitedNodesLabel_));
+    statsRow->addWidget(makeStatMetric(tr("累计生成/评估"), "generatedNodes", generatedNodesLabel_));
+    statsRow->addWidget(makeStatMetric(tr("剪枝分支"), "prunedNodes", prunedNodesLabel_));
     statsRow->addStretch(1);
     statsLayout->addLayout(statsRow);
     layout->addWidget(stats);
@@ -364,11 +364,11 @@ void SearchPanel::refreshPathTable() {
 }
 
 void SearchPanel::refreshStatistics() {
-    visitedNodes_->setText(QString::number(expandedNodes_));
-    generatedNodes_->setText(QString::number(generatedNodes_));
-    prunedNodes_->setText(QString::number(prunedBranches_));
-    currentCost_->setText(QString::number(currentCost_));
-    bestCost_->setText(hasBest_ ? QString::number(bestCost_) : QStringLiteral("—"));
+    visitedNodesLabel_->setText(QString::number(expandedNodes_));
+    generatedNodesLabel_->setText(QString::number(generatedNodes_));
+    prunedNodesLabel_->setText(QString::number(prunedBranches_));
+    currentCostLabel_->setText(QString::number(currentCost_));
+    bestCostLabel_->setText(hasBest_ ? QString::number(bestCost_) : QStringLiteral("—"));
 }
 
 void SearchPanel::updatePlaybackButtons() {
