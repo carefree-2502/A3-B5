@@ -33,10 +33,11 @@ public:
     // 主窗口在后台求解期间调用：运行中允许点击取消，结束后恢复播放控件。
     void setRunning(bool running);
 
-    // 用一次求解的结果更新统计汇总（不改变已载入的事件播放进度）。
+    // 用一次求解的结果更新最终统计汇总（不改变已载入事件与回放进度）。
+    // 最终统计与回放进度分开保存，后续 setEvents() 不会清空已显示的最终统计。
     void setStatistics(const AssignmentResult& result);
 
-    // 求解完成后载入已记录的事件，进入逐步播放模式（从第 0 步开始）。
+    // 求解完成后载入已记录的事件，只重置回放进度（从第 0 步开始），保留最终统计。
     void setEvents(const std::vector<SearchEvent>& events, bool truncated = false);
 
     // 求解过程中追加一条事件并实时刷新路径、统计与事件日志。
@@ -88,6 +89,15 @@ private:
     std::size_t stepCount_ = 0; // 已应用的事件条数，0 表示尚未开始播放
     bool running_ = false;
     bool playing_ = false;
+    bool liveEvents_ = false; // true 表示正在通过 appendEvent() 实时追加事件
+
+    // 求解结束后的最终统计，与回放进度分开保存，setEvents() 只重置回放进度。
+    bool hasFinalStatistics_ = false;
+    std::size_t finalExpandedNodes_ = 0;
+    std::size_t finalGeneratedNodes_ = 0;
+    std::size_t finalPrunedBranches_ = 0;
+    long long finalBestCost_ = 0;
+    bool hasFinalBest_ = false;
 };
 
 } // namespace b5

@@ -191,8 +191,15 @@ void SearchPanel::reset() {
     }
     playing_ = false;
     running_ = false;
+    liveEvents_ = false;
     events_.clear();
     eventsTruncated_ = false;
+    hasFinalStatistics_ = false;
+    finalExpandedNodes_ = 0;
+    finalGeneratedNodes_ = 0;
+    finalPrunedBranches_ = 0;
+    finalBestCost_ = 0;
+    hasFinalBest_ = false;
     rebuildTo(0);
     status_->setText(tr("等待求解。"));
     updatePlaybackButtons();
@@ -215,13 +222,13 @@ void SearchPanel::setRunning(bool running) {
 }
 
 void SearchPanel::setStatistics(const AssignmentResult& result) {
-    expandedNodes_ = result.expandedNodes;
-    generatedNodes_ = result.generatedNodes;
-    prunedBranches_ = result.prunedBranches;
-    if (result.feasible) {
-        bestCost_ = result.minCost;
-        hasBest_ = true;
-    }
+    hasFinalStatistics_ = true;
+    finalExpandedNodes_ = result.expandedNodes;
+    finalGeneratedNodes_ = result.generatedNodes;
+    finalPrunedBranches_ = result.prunedBranches;
+    finalBestCost_ = result.minCost;
+    hasFinalBest_ = result.feasible;
+    liveEvents_ = false;
     refreshStatistics();
     QString message;
     switch (result.status) {
@@ -247,6 +254,7 @@ void SearchPanel::setStatistics(const AssignmentResult& result) {
 void SearchPanel::setEvents(const std::vector<SearchEvent>& events, bool truncated) {
     events_ = events;
     eventsTruncated_ = truncated;
+    liveEvents_ = false;
     rebuildTo(0);
     if (events_.empty()) {
         status_->setText(tr("没有可播放的搜索事件。"));
@@ -264,6 +272,7 @@ void SearchPanel::appendEvent(const SearchEvent& event) {
     if (playing_) {
         pausePlayback();
     }
+    liveEvents_ = true;
     events_.push_back(event);
     applyEventToState(event);
     appendLogLine(event);
@@ -364,11 +373,24 @@ void SearchPanel::refreshPathTable() {
 }
 
 void SearchPanel::refreshStatistics() {
-    visitedNodesLabel_->setText(QString::number(expandedNodes_));
-    generatedNodesLabel_->setText(QString::number(generatedNodes_));
-    prunedNodesLabel_->setText(QString::number(prunedBranches_));
-    currentCostLabel_->setText(QString::number(currentCost_));
-    bestCostLabel_->setText(hasBest_ ? QString::number(bestCost_) : QStringLiteral("—"));
+    // 回放未开始（第 0 步）或回放已到末尾时显示求解结束后的最终统计；
+    // 回放进行中显示当前步的事件统计；appendEvent() 实时追加时始终显示当前事件统计。
+    const bool showFinal = hasFinalStatistics_ && !liveEvents_ &&
+                           (stepCount_ == 0 || stepCount_ >= events_.size());
+    visitedNodesLabel_->setText(
+        QString::number(showFinal ? finalExpandedNodes_ : expandedNodes_));
+    generatedNodesLabel_->setText(
+        QString::number(showFinal ? finalGeneratedNodes_ : generatedNodes_));
+    prunedNodesLabel_->setText(
+        QString::number(showFinal ? finalPrunedBranches_ : prunedBranches_));
+    currentCostLabel_->setText(QString::number(showFinal ? 0 : currentCost_));
+    if (showFinal) {
+        bestCostLabel_->setText(hasFinalBest_ ? QString::number(finalBestCost_)
+                                              : QStringLiteral("—"));
+    } else {
+        bestCostLabel_->setText(hasBest_ ? QString::number(bestCost_)
+                                         : QStringLiteral("—"));
+    }
 }
 
 void SearchPanel::updatePlaybackButtons() {

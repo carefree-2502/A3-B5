@@ -104,9 +104,10 @@ AssignmentResult solveAssignment(const CostMatrix& cost, SolveMode mode,
   - `reset()`：清空事件、路径、统计与播放状态，状态提示回到“等待求解。”；
   - `setMode(SolveMode)`：显示策略名称；
   - `setRunning(bool)`：求解期间禁用播放控件、启用“取消求解”；结束后恢复；
-  - `setStatistics(const AssignmentResult&)`：按结果状态显示完成/取消/输入无效提示，更新三项节点统计、最优费用与事件截断提示；
-  - `setEvents(events, truncated)`：载入事件并回到第 0 步，供“播放/暂停/继续/单步”逐步回放；
+  - `setStatistics(const AssignmentResult&)`：按结果状态显示完成/取消/输入无效提示，保存并显示最终统计（三项节点统计、最优费用与事件截断提示）；
+  - `setEvents(events, truncated)`：载入事件并只把回放进度归零，供“播放/暂停/继续/单步”逐步回放；**已由 `setStatistics()` 保存的最终统计不会被清空**；
   - `appendEvent(event)`：求解过程中实时追加一条事件，刷新路径表、统计与事件日志（会先暂停回放）。
+- 最终统计与回放进度分开保存：回放第 0 步及回放结束时显示最终统计；回放进行中按当前步显示事件统计；`appendEvent()` 实时追加时始终显示当前事件统计；`reset()` 才清空最终统计。
 - 信号 `cancelRequested()`：用户点击“取消求解”时发出，面板自身不直接操作求解器，由成员 3 的主窗口转发为取消标志。
 - 控件 objectName（供集成与测试）：`searchStatus`、`currentCost`、`bestCost`、`visitedNodes`、`generatedNodes`、`prunedNodes`、`currentPath`、`eventLog`、`playButton`、`pauseButton`、`stepButton`、`cancelButton`。
 - 展示内容：状态与费用汇总、已访问节点/累计生成/剪枝分支、当前分配路径表（任务 -> 人员，未选择显示“未选择”）、事件日志（选人、回溯、发现更优方案、剪枝原因与下界/上界数据）、播放（350 ms/步）、暂停、继续、单步、取消求解。
@@ -122,7 +123,7 @@ AssignmentResult solveAssignment(const CostMatrix& cost, SolveMode mode,
 ## 7. 测试与验收
 
 - 纯 C++ 回归：`B5/tests/test_member2_solver_control.cpp`（CMake 目标 `test_member2_solver_control`，CTest 名 `B5Member2SolverControlTests`）覆盖：默认调用不改四策略统计；开启事件后最优费用与统计不变；事件路径与计数口径；事件上限、截断与回调顺序；仅回调模式；启动前取消与搜索中取消、取消后重新求解；重复运行一致；无效矩阵返回 `InvalidInput`。
-- Qt 回归：`B5/tests/test_member2_search_panel.cpp`（CMake 目标 `test_member2_search_panel`，CTest 名 `B5SearchPanelTests`，`QT_QPA_PLATFORM=offscreen`）覆盖：初始状态、逐步播放、路径与统计刷新、暂停/继续、播放完成后的按钮状态、事件截断提示、取消信号、统计汇总、重置与实时追加事件。
+- Qt 回归：`B5/tests/test_member2_search_panel.cpp`（CMake 目标 `test_member2_search_panel`，CTest 名 `B5SearchPanelTests`，`QT_QPA_PLATFORM=offscreen`）覆盖：初始状态、逐步播放、路径与统计刷新、暂停/继续、播放完成后的按钮状态、事件截断提示、取消信号、统计汇总、重置与实时追加事件，以及“先 `setStatistics()` 再 `setEvents()`”时最终统计不被清空、回放结束后恢复最终统计的回归用例。
 - 本地命令：
   ```bash
   python -X utf8 tools/gates/style_gate.py --repo-hygiene
