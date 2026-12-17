@@ -4,6 +4,7 @@
 #include "model/cost_matrix.hpp"
 
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -23,8 +24,22 @@ long long computeAvailableColumnLowerBound(const CostMatrix& cost,
                                            std::size_t startTask,
                                            const std::vector<bool>& usedPerson);
 
-// 按指定搜索策略在状态空间树上求解最小总费用任务分配方案。
+// 求解的可选控制参数：关闭事件记录时求解行为与旧实现完全一致。
+// 事件按搜索顺序产生；超过 maxEvents 后不再缓存或回调，但搜索继续进行。
+struct SolveOptions {
+    bool recordEvents = false; // 是否把事件缓存进结果的 events 字段
+    std::size_t maxEvents = 1024; // 最多缓存/回调的事件条数；0 表示不限制
+    std::function<void(const SearchEvent&)> onEvent; // 每条事件产生时同步回调（在求解线程内执行）
+    std::function<bool()> shouldCancel; // 返回 true 时尽快停止搜索并返回取消状态
+};
+
+// 按指定搜索策略在状态空间树上求解最小总费用任务分配方案（保留原命令行调用方式）。
 AssignmentResult solveAssignment(const CostMatrix& cost,
                                  SolveMode mode = SolveMode::BranchAndBoundDfs);
+
+// 带可选控制的求解重载：支持进度事件、缓存上限与取消检查。
+AssignmentResult solveAssignment(const CostMatrix& cost,
+                                 SolveMode mode,
+                                 const SolveOptions& options);
 
 } // namespace b5

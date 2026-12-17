@@ -21,7 +21,6 @@ add_library(b5_core STATIC
     model/cost_matrix.hpp
     model/performance.cpp
     model/performance.hpp
-    model/solve_contract.hpp
     input/cost_input.cpp
     input/cost_input.hpp
     solver/assignment_solver.cpp
@@ -41,6 +40,12 @@ target_link_libraries(test_b5_assignment PRIVATE b5_core)
 add_test(NAME B5AssignmentTests COMMAND test_b5_assignment)
 set_tests_properties(B5AssignmentTests PROPERTIES WORKING_DIRECTORY "${B5_REPO_ROOT}")
 
+# 成员 2：求解控制接口、取消检查与可解释搜索事件回归（纯 C++17，不依赖 Qt）
+add_executable(test_member2_solver_control tests/test_member2_solver_control.cpp)
+target_link_libraries(test_member2_solver_control PRIVATE b5_core)
+add_test(NAME B5Member2SolverControlTests COMMAND test_member2_solver_control)
+set_tests_properties(B5Member2SolverControlTests PROPERTIES WORKING_DIRECTORY "${B5_REPO_ROOT}")
+
 # 成员 3 性能对比核心自测：纯 C++，不依赖 Qt
 add_executable(test_member3_performance tests/test_member3_performance.cpp)
 target_link_libraries(test_member3_performance PRIVATE b5_core)
@@ -54,6 +59,8 @@ set(B5_UI_SOURCES
     ui/page_style.hpp
     ui/result_page.cpp
     ui/result_page.hpp
+    ui/search_panel.cpp
+    ui/search_panel.hpp
     ui/performance_page.cpp
     ui/performance_page.hpp
     ui/main_window.cpp
@@ -81,6 +88,15 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ui/cost_input_page.cpp")
     target_link_libraries(test_member1_pages PRIVATE b5_qt_components)
     add_test(NAME B5PagesTests COMMAND test_member1_pages)
     set_tests_properties(B5PagesTests PROPERTIES
+        WORKING_DIRECTORY "${B5_REPO_ROOT}"
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    )
+
+    # 成员 2：搜索面板逐步播放、暂停、继续与取消信号转发测试（offscreen）
+    add_executable(test_member2_search_panel tests/test_member2_search_panel.cpp)
+    target_link_libraries(test_member2_search_panel PRIVATE b5_qt_components)
+    add_test(NAME B5SearchPanelTests COMMAND test_member2_search_panel)
+    set_tests_properties(B5SearchPanelTests PROPERTIES
         WORKING_DIRECTORY "${B5_REPO_ROOT}"
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )

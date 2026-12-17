@@ -4,6 +4,7 @@
 #include "page_style.hpp"
 #include "performance_page.hpp"
 #include "result_page.hpp"
+#include "search_panel.hpp"
 #include "solver/assignment_solver.hpp"
 
 #include <QComboBox>
@@ -115,11 +116,9 @@ void MainWindow::setupUi() {
     solveSplitter->setStretchFactor(0, 1);
     solveSplitter->setStretchFactor(1, 1);
 
-    // 搜索过程页：成员 2 的搜索面板完成前显示占位提示，完成后面板由 setSearchPanel 接入。
+    // 搜索过程页：默认接入成员 2 的 SearchPanel；setSearchPanel(nullptr) 时显示占位提示。
     searchPlaceholder_ = new QLabel(
-        tr("搜索过程面板尚未接入（成员 2 的 ui/search_panel）。\n"
-           "主窗口已预留 setSearchPanel() 接口，接入后这里显示当前分配路径、"
-           "已访问节点数与剪枝数。"),
+        tr("搜索面板未接入。\n可通过 setSearchPanel() 接入成员 2 的搜索面板。"),
         central);
     searchPlaceholder_->setObjectName(QStringLiteral("searchPlaceholder"));
     searchPlaceholder_->setAlignment(Qt::AlignCenter);
@@ -128,6 +127,7 @@ void MainWindow::setupUi() {
     searchStack_ = new QStackedWidget(central);
     searchStack_->setObjectName(QStringLiteral("searchPanelHost"));
     searchStack_->addWidget(searchPlaceholder_);
+    setSearchPanel(new SearchPanel(central));
 
     performancePage_ = new PerformancePage(central);
 
@@ -165,6 +165,11 @@ void MainWindow::setSearchPanel(QWidget* panel) {
     if (searchPanel_ == panel) {
         return;
     }
+    if (searchPanelImpl_ != nullptr) {
+        disconnect(searchPanelImpl_, &SearchPanel::cancelRequested,
+                   this, &MainWindow::requestCancel);
+        searchPanelImpl_ = nullptr;
+    }
     if (searchPanel_ != nullptr) {
         searchStack_->removeWidget(searchPanel_);
         searchPanel_->deleteLater();
@@ -176,6 +181,10 @@ void MainWindow::setSearchPanel(QWidget* panel) {
     }
     searchStack_->addWidget(searchPanel_);
     searchStack_->setCurrentWidget(searchPanel_);
+    searchPanelImpl_ = qobject_cast<SearchPanel*>(searchPanel_);
+    if (searchPanelImpl_ != nullptr) {
+        connect(searchPanelImpl_, &SearchPanel::cancelRequested, this, &MainWindow::requestCancel);
+    }
 }
 
 void MainWindow::startSolve() {
@@ -206,19 +215,26 @@ void MainWindow::startSolve() {
     solving_.store(true);
     updateControls();
     resultPage_->clear();
+    if (searchPanelImpl_ != nullptr) {
+        searchPanelImpl_->reset();
+        searchPanelImpl_->setMode(activeMode_);
+        searchPanelImpl_->setRunning(true);
+    }
     statusLabel_->setText(tr("求解中（%1）…").arg(QString::fromUtf8(solveModeName(activeMode_))));
     emit solveStarted(activeMode_);
 
     const CostMatrix workerSnapshot = snapshot_;
     const SolveMode mode = activeMode_;
     worker_ = std::thread([this, workerSnapshot, mode]() {
-        // 成员 2 提供受控入口后，这里改用 solveAssignment(snapshot, mode, control)，
-        // 以便接收进度事件并即时响应取消；当前先用同步入口，取消请求在求解返回后生效。
-        const AssignmentResult result = solveAssignment(workerSnapshot, mode);
-        const bool cancelled = cancelRequested_.load();
+        // 成员 2 的受控入口：按节点响应取消，并缓存事件供 SearchPanel 回放。
+        SolveOptions options;
+        options.recordEvents = true;
+        options.maxEvents = 1024;
+        options.shouldCancel = [this]() { return cancelRequested_.load(); };
+        const AssignmentResult result = solveAssignment(workerSnapshot, mode, options);
         QMetaObject::invokeMethod(
             this,
-            [this, result, cancelled, mode]() { finishSolve(result, cancelled, mode); },
+            [this, result, mode]() { finishSolve(result, mode); },
             Qt::QueuedConnection);
     });
 }
@@ -269,27 +285,43 @@ void MainWindow::updateControls() {
     }
 }
 
-void MainWindow::finishSolve(const AssignmentResult& result, bool cancelledAtReturn, SolveMode mode) {
+void MainWindow::finishSolve(const AssignmentResult& result, SolveMode mode) {
     if (worker_.joinable()) {
         worker_.join();
     }
     solving_.store(false);
     cancelRequested_.store(false);
 
-    SolveStatus status = SolveStatus::Completed;
-    if (cancelledAtReturn) {
-        status = SolveStatus::Cancelled;
-        resultPage_->setCancelled();
-        statusLabel_->setText(tr("求解已取消。"));
-    } else if (!result.feasible) {
-        status = SolveStatus::Failed;
-        resultPage_->setError(tr("求解失败：费用矩阵无效或不存在可行方案。"));
-        statusLabel_->setText(tr("求解失败。"));
-    } else {
-        resultPage_->setCompletedResult(snapshot_, result);
-        statusLabel_->setText(tr("求解完成（%1）：最小总费用 %2。")
-                                  .arg(QString::fromUtf8(solveModeName(mode)))
-                                  .arg(result.minCost));
+    AssignmentResult shownResult = result;
+    if (shownResult.status == SolveStatus::Completed && !shownResult.feasible) {
+        shownResult.status = SolveStatus::InvalidInput;
+    }
+    const SolveStatus status = shownResult.status;
+    switch (status) {
+        case SolveStatus::Completed:
+            resultPage_->setCompletedResult(snapshot_, shownResult);
+            statusLabel_->setText(tr("求解完成（%1）：最小总费用 %2。")
+                                      .arg(QString::fromUtf8(solveModeName(mode)))
+                                      .arg(shownResult.minCost));
+            break;
+        case SolveStatus::Cancelled:
+            resultPage_->setCancelled();
+            statusLabel_->setText(tr("求解已取消。"));
+            break;
+        case SolveStatus::InvalidInput:
+        case SolveStatus::NotRun:
+        default:
+            resultPage_->setError(tr("求解失败：费用矩阵无效或不存在可行方案。"));
+            statusLabel_->setText(tr("求解失败。"));
+            break;
+    }
+
+    if (searchPanelImpl_ != nullptr) {
+        searchPanelImpl_->setRunning(false);
+        searchPanelImpl_->setStatistics(shownResult);
+        if (!shownResult.events.empty()) {
+            searchPanelImpl_->setEvents(shownResult.events, shownResult.eventsTruncated);
+        }
     }
 
     updateControls();

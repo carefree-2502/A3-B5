@@ -2,11 +2,11 @@
 // 性能对比页和搜索面板接入。
 #include "model/assignment_result.hpp"
 #include "model/performance.hpp"
-#include "model/solve_contract.hpp"
 #include "ui/cost_input_page.hpp"
 #include "ui/main_window.hpp"
 #include "ui/performance_page.hpp"
 #include "ui/result_page.hpp"
+#include "ui/search_panel.hpp"
 
 #include <QApplication>
 #include <QComboBox>
@@ -74,7 +74,7 @@ void runWindowChecks() {
 
     int startedCount = 0;
     int finishedCount = 0;
-    b5::SolveStatus lastStatus = b5::SolveStatus::Failed;
+    b5::SolveStatus lastStatus = b5::SolveStatus::NotRun;
     QObject::connect(&window, &b5::MainWindow::solveStarted, &window,
                      [&startedCount](b5::SolveMode) { ++startedCount; });
     QObject::connect(&window, &b5::MainWindow::solveFinished, &window,
@@ -145,10 +145,13 @@ void runWindowChecks() {
             "性能对比摘要应显示最优费用一致");
     require(input->isEnabled() && solveButton.isEnabled(), "性能对比结束后应恢复操作");
 
-    // 成员 2 的搜索面板接入点：传入面板后显示它，传回 nullptr 恢复占位。
+    // 成员 2 的搜索面板默认接入；也会保留接入点，可替换或传回 nullptr 恢复占位。
     auto* searchStack = window.findChild<QStackedWidget*>(QStringLiteral("searchPanelHost"));
     auto* placeholder = window.findChild<QLabel*>(QStringLiteral("searchPlaceholder"));
     require(searchStack != nullptr && placeholder != nullptr, "应预留搜索面板占位区");
+    auto* defaultPanel = window.findChild<b5::SearchPanel*>();
+    require(defaultPanel != nullptr && searchStack->currentWidget() == defaultPanel,
+            "主窗口应默认接入成员 2 的搜索面板");
     auto* panel = new QLabel(QStringLiteral("模拟搜索面板"));
     window.setSearchPanel(panel);
     require(searchStack->currentWidget() == panel, "接入的搜索面板应显示在搜索过程页");

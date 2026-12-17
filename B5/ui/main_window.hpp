@@ -2,7 +2,6 @@
 
 #include "model/assignment_result.hpp"
 #include "model/cost_matrix.hpp"
-#include "model/solve_contract.hpp"
 
 #include <QMainWindow>
 
@@ -19,8 +18,9 @@ namespace b5 {
 class CostInputPage;
 class PerformancePage;
 class ResultPage;
+class SearchPanel;
 
-// 主窗口：接入成员 1 的矩阵录入页与结果页、成员 2 的搜索面板（预留接口），
+// 主窗口：接入成员 1 的矩阵录入页与结果页、成员 2 的搜索面板，
 // 负责选择搜索策略、在后台线程求解、更新界面、取消以及窗口关闭时的任务清理。
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -54,7 +54,7 @@ private:
     void requestCancel();
     void onMatrixChanged();
     void updateControls();
-    void finishSolve(const AssignmentResult& result, bool cancelledAtReturn, SolveMode mode);
+    void finishSolve(const AssignmentResult& result, SolveMode mode);
 
     CostInputPage* inputPage_ = nullptr;
     ResultPage* resultPage_ = nullptr;
@@ -66,6 +66,7 @@ private:
     QStackedWidget* searchStack_ = nullptr;
     QLabel* searchPlaceholder_ = nullptr;
     QWidget* searchPanel_ = nullptr;
+    SearchPanel* searchPanelImpl_ = nullptr; // searchPanel_ 为成员 2 的 SearchPanel 时有效
 
     CostMatrix snapshot_; // 本次求解使用的矩阵快照，只在界面线程读写
     SolveMode activeMode_ = SolveMode::BranchAndBoundDfs;

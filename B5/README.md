@@ -11,13 +11,14 @@
 
 | 目录 | 主要文件 | 职责 |
 | --- | --- | --- |
-| `model/` | `cost_matrix.hpp`、`assignment_result.hpp`、`solve_contract.hpp`、`performance.hpp` | 基于单块一维 `std::vector<int>` 的 `CostMatrix`、搜索策略枚举 `SolveMode` 与结果结构 `AssignmentResult`；`solve_contract.hpp` 约定进度事件、取消检查与求解结果（`SolveEvent`、`SolveControl`、`SolveOutcome`）；`performance.hpp` 定义性能对比结果与方案合法性校验。 |
+| `model/` | `cost_matrix.hpp`、`assignment_result.hpp`、`performance.hpp` | 基于单块一维 `std::vector<int>` 的 `CostMatrix`、搜索策略枚举 `SolveMode` 与结果结构 `AssignmentResult`（含成员 2 的 `SolveStatus`、`SearchEvent` 等事件类型）；`performance.hpp` 定义性能对比结果与方案合法性校验。 |
 | `input/` | `cost_input.hpp`、`cost_input.cpp` | 从文件、标准输入流或交互终端读取 `n`、`m` 及非负整数费用矩阵，校验 `n >= m > 0` 与格式完整性。 |
-| `solver/` | `assignment_solver.hpp`、`assignment_solver.cpp` | 状态空间树求解器（`naive` / `prune` / `bnb` / `astar`）与动态列最小下界计算。 |
+| `solver/` | `assignment_solver.hpp`、`assignment_solver.cpp` | 状态空间树求解器（`naive` / `prune` / `bnb` / `astar`）、动态列最小下界计算，以及成员 2 的 `SolveOptions` 控制接口（取消检查、搜索事件、缓存上限）。 |
 | `output/` | `assignment_output.hpp`、`assignment_output.cpp` | 打印 1-based 费用矩阵、最佳任务分配方案、最小总费用以及多策略节点统计对比表。 |
+| `ui/` | `cost_input_page.*`、`result_page.*`、`search_panel.*`、`main_window.*`、`performance_page.*`、`page_style.hpp` | 成员 1 的矩阵录入/结果页面、成员 2 的搜索过程面板（路径、节点统计、逐事件回放与取消信号），以及成员 3 的主窗口与性能对比页。 |
 | `app/` | `main.cpp`、`gui_main.cpp` | 命令行入口（文件参数、管道重定向、交互菜单）与图形界面入口（`b5_gui` 目标）。 |
-| `ui/` | `cost_input_page.*`、`result_page.*`、`main_window.*`、`performance_page.*`、`page_style.hpp` | 成员 1 的矩阵录入页与结果页；成员 3 的主窗口（接入录入页、结果页，预留搜索面板页签）与性能对比页。 |
-| `tests/` | `test_b5_assignment.cpp`、`test_member1_pages.cpp`、`test_member3_performance.cpp`、`test_member3_window.cpp` | 求解器核心自测、成员 1 页面测试、成员 3 性能对比自测、成员 3 主窗口测试（后两者中的 Qt 测试使用 `QT_QPA_PLATFORM=offscreen`）。 |
+| `tests/` | `test_b5_assignment.cpp`、`test_member1_pages.cpp`、`test_member2_solver_control.cpp`、`test_member2_search_panel.cpp`、`test_member3_performance.cpp`、`test_member3_window.cpp` | 核心求解器回归、成员 1 页面 offscreen 测试、成员 2 控制接口/事件回归与搜索面板 offscreen 测试、成员 3 性能对比与主窗口测试（Qt 测试使用 `QT_QPA_PLATFORM=offscreen`）。 |
+| `docs/` | `member2_search_design.md` | 成员 2 交付说明：状态与事件语义、节点统计口径、四策略时间/空间开销、面板接口与成员 3 集成步骤。 |
 | `data/` | `assignment.txt` | 4 人、3 项任务的默认费用样例。 |
 
 ## 样例数据与预期结果
@@ -59,6 +60,24 @@ g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -I B5 \
 ./build/b5_assignment.exe
 ```
 
+## 成员 2：求解控制、搜索事件与搜索面板
+
+原有两参 `solveAssignment(cost, mode)` 保持不变；需要取消检查或搜索事件时传入 `b5::SolveOptions`：
+
+```cpp
+b5::SolveOptions options;
+options.recordEvents = true;      // 默认 false，不改变原搜索路径与统计
+options.maxEvents = 1024;         // 0 表示不限；超出后截断并置 eventsTruncated
+options.shouldCancel = []() { return cancelFlag.load(); };
+options.onEvent = [](const b5::SearchEvent& event) { /* 记录或转发到 GUI 线程 */ };
+b5::AssignmentResult result = b5::solveAssignment(matrix, mode, options);
+```
+
+- `result.status` 区分 `Completed` / `Cancelled` / `InvalidInput`；取消时 `feasible = false`，已找到的方案仅作展示，不保证最优。
+- 事件包括 `EnterNode`、`ChoosePerson`、`Backtrack`、`NewBest`、`Prune`，携带当前费用、下界、剪枝原因、路径前缀与节点统计快照。
+- `b5::SearchPanel` 展示当前分配路径、节点统计与事件日志，支持逐步播放、暂停、继续、单步；点击“取消求解”只发出 `cancelRequested` 信号，由主窗口转发给求解器。
+- 完整接口、统计口径与成员 3 集成说明见 [`docs/member2_search_design.md`](docs/member2_search_design.md)。
+
 ## 门禁与自测
 
 ```bash
@@ -70,7 +89,7 @@ python -X utf8 tools/ci/run_cpp_checks.py --mode qt-cmake
 
 ## 图形界面（B5 GUI）
 
-- 主窗口 `b5::MainWindow`（`ui/main_window.hpp/.cpp`）：顶部选择搜索策略、点击「求解」/「取消」；页签为「矩阵与结果」（左：成员 1 的矩阵录入页；右：成员 1 的结果页）、「搜索过程」（成员 2 的搜索面板，接入前显示占位提示）、「性能对比」（四种策略的最优费用、节点计数与中位数耗时，见下文「性能对比」）。
+- 主窗口 `b5::MainWindow`（`ui/main_window.hpp/.cpp`）：顶部选择搜索策略、点击「求解」/「取消」；页签为「矩阵与结果」（左：成员 1 的矩阵录入页；右：成员 1 的结果页）、「搜索过程」（默认接入成员 2 的搜索面板）、「性能对比」（四种策略的最优费用、节点计数与中位数耗时，见下文「性能对比」）。
 - 图形入口 `app/gui_main.cpp`，CMake 目标 `b5_gui`；命令行程序 `b5_assignment`、核心库 `b5_core`、Qt 组件库 `b5_qt_components`、测试都保持独立目标。
 - 构建与运行（仓库根目录）：
 
@@ -131,31 +150,33 @@ ctest --test-dir build/b5 --output-on-failure
 
 ### 进度事件与取消（成员 2 ↔ 成员 3）
 
-- 类型在 [`model/solve_contract.hpp`](model/solve_contract.hpp)：`SolveStatus`、`SolveEventKind`、`SolveEvent`、`SolveControl`、`SolveOutcome`。
-- 成员 2 在 `solver/assignment_solver.{hpp,cpp}` 实现受控入口（声明见 `model/solve_contract.hpp`）：
+- 类型在 [`model/assignment_result.hpp`](model/assignment_result.hpp) 与 [`solver/assignment_solver.hpp`](solver/assignment_solver.hpp)：`SolveStatus`、`SearchEventKind`、`PruneReason`、`SearchEvent` 与 `SolveOptions`。
+- 成员 2 的受控入口：
 
 ```cpp
-SolveOutcome solveAssignment(const CostMatrix& cost, SolveMode mode, const SolveControl& control);
+AssignmentResult solveAssignment(const CostMatrix& cost, SolveMode mode,
+                                 const SolveOptions& options);
 ```
 
   原有两参数 `AssignmentResult solveAssignment(const CostMatrix&, SolveMode)` 保持不变，命令行程序继续使用。
-- `SolveControl::onProgress(const SolveEvent&)` 在求解线程内同步调用，**回调中不得直接操作界面对象**；界面通过排队信号刷新。
-- `SolveControl::cancelRequested()` 返回 `true` 表示请求取消；求解器应在进入下一个状态空间树节点前检查，并返回 `SolveStatus::Cancelled`（此时 `result` 可不填）。
-- 事件类型：`EnterNode` / `Backtrack` / `Prune`（`prunedByLowerBound` 区分下界剪枝与上界剪枝）/ `UpdateBest`；`SolveEvent` 带当前任务、人员、`currentCost`、`lowerBound`、`bestCost`、`hasBest` 及累计 `expandedNodes` / `prunedBranches`，足够搜索面板重建当前分配路径和统计。
-- 大规模输入可用 `progressStride`（每累计 N 个状态变化回调一次）和 `eventLimit`（回调总数上限；0 表示不限）降低刷新频率，界面以汇总统计为主。
-- 成员 2 的受控入口合入前，主窗口骨架在工作线程调用两参数 `solveAssignment`，取消请求在求解返回后生效；界面状态与信号已按上述契约接好，届时只需切换调用并接入进度事件。
+- `SolveOptions::onEvent(const SearchEvent&)` 在求解线程内同步调用，**回调中不得直接操作界面对象**；界面通过排队信号刷新，或在求解返回后使用 `result.events` 缓存。
+- `SolveOptions::shouldCancel()` 返回 `true` 表示请求取消；求解器在 DFS 节点入口、候选人员前以及 A* 出队与生成候选前检查，并返回 `SolveStatus::Cancelled`。
+- 本次主窗口使用 `recordEvents = true`、`maxEvents = 1024` 与读取取消标志的 `shouldCancel`；求解完成后把 `events` 与截断标志交给 `SearchPanel` 回放。
+- 事件类型：`EnterNode` / `ChoosePerson` / `Backtrack` / `NewBest` / `Prune`；`SearchEvent` 带当前任务、人员、`currentCost`、`lowerBound`、`pruneReason`、`bestCost`、`hasBest` 及累计 `expandedNodes` / `generatedNodes` / `prunedBranches`，足够搜索面板重建当前分配路径和统计。
+- `maxEvents` 为 0 表示不限；超过上限后只计数并置 `eventsTruncated = true`，不再缓存或回调。
+- 完整语义、统计口径与集成步骤见 [`docs/member2_search_design.md`](docs/member2_search_design.md)。
 
 ### 求解结果（成员 2 → 成员 3 → 成员 1）
 
-- `SolveOutcome` 区分 `Completed` / `Cancelled` / `Failed`；仅 `Completed` 时 `result` 有效，`Failed` 时 `errorMessage` 给出可显示原因。
+- `AssignmentResult::status` 区分 `NotRun` / `Completed` / `Cancelled` / `InvalidInput`；`feasible` 仅在 `Completed` 且找到完整方案时为 true；`Cancelled` 时保留取消前当前最好方案，但不保证最优。
 - 成员 1 的 `ResultPage` 提供 `setCompletedResult(matrix, result)`、`setCancelled()`、`setError(message)`、`clear()`；主窗口只在完成时以本次矩阵快照调用 `setCompletedResult`。
 - 求解完成前不显示最优费用；取消、失败或矩阵改动后清除旧结果。
 
 ### 主窗口（成员 3）
 
 - `b5::MainWindow`（`ui/main_window.hpp`）提供 `costInputPage()`、`resultPage()`、`performancePage()`、`currentMode()`、`isSolving()`、`setSearchPanel(QWidget*)`，信号 `solveStarted(SolveMode)`、`solveFinished(SolveStatus)`。
-- 成员 2 的搜索面板完成后由 `setSearchPanel()` 接入「搜索过程」页签；未接入时显示占位提示。
-- 求解在后台线程执行；运行中禁用策略选择与录入页、只允许取消；窗口关闭时请求取消并等待后台任务结束再销毁。
+- 构造函数默认通过 `setSearchPanel()` 接入成员 2 的 `SearchPanel`（「搜索过程」页签）；传入 `nullptr` 时恢复占位提示，也可替换为其他面板。
+- 主窗口求解使用 `SolveOptions` 记录事件并按节点响应取消，搜索面板的「取消求解」信号转发给求解线程的取消标志；运行中禁用策略选择与录入页、只允许取消；窗口关闭时请求取消并等待后台任务结束再销毁。
 
 ### 性能对比（成员 3）
 
@@ -164,4 +185,4 @@ SolveOutcome solveAssignment(const CostMatrix& cost, SolveMode mode, const Solve
   - `runPerformanceComparison(snapshot, options, cancelRequested, onStrategyFinished)` 用**同一份矩阵快照**依次运行 `naive` / `prune` / `bnb` / `astar`，只对 `solveAssignment` 调用本身计时（不含矩阵读取、界面刷新与过程展示），每个策略重复 `options.repetitions` 次取中位数；单次耗时超过 `options.timeoutMilliseconds` 记为该策略「超时」并跳过剩余重复；`cancelRequested` 返回 true 后当前与后续策略标为「取消」；
   - `PerformanceReport` 汇总四种策略的最优费用是否一致、完成策略的方案是否全部合法、是否存在并列最优方案（多个策略给出不同方案但费用相同），供界面摘要显示。
 - 界面 [`ui/performance_page.hpp`](ui/performance_page.hpp) / [`.cpp`](ui/performance_page.cpp)：顶部设置重复次数（1–20，默认 5）与单次超时（100–600000 ms，默认 30000），点击「开始对比」由主窗口取矩阵快照后启动后台线程；表格列出策略、状态、最优费用、展开节点、剪枝分支、生成节点、中位数耗时与方案校验；取消、超时与失败分别标记，不混入完成结果；页面关闭时请求取消并等待后台线程结束。
-- 受控求解入口合入前，超时与取消只能在单次同步求解返回后判定；成员 2 的受控入口合入后可改为按节点检查，及时中断当前策略。
+- 性能对比核心仍直接调用两参数 `solveAssignment`，只统计调用本身的耗时；超时在单次求解返回后判定，取消在策略或重复之间生效。主窗口求解已改用成员 2 的受控入口，可按节点取消并记录事件。
