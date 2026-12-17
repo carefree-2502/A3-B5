@@ -98,21 +98,53 @@ PerformanceReport runPerformanceComparison(
             std::vector<double> durations;
             AssignmentResult lastResult;
             bool timedOut = false;
+            const bool hasTimeout = options.timeoutMilliseconds > 0.0;
+            const auto timeoutDuration =
+                std::chrono::duration<double, std::milli>(options.timeoutMilliseconds);
+
             for (int run = 0; run < repetitions; ++run) {
                 if (cancelRequested && cancelRequested()) {
                     cancelled = true;
                     break;
                 }
-                // 只统计求解调用本身：不含矩阵读取、界面刷新与过程事件展示。
+
+                // 关闭事件记录保持低开销，同时通过受控入口在节点粒度响应取消与单次超时。
+                SolveOptions solveOptions;
+                solveOptions.recordEvents = false;
                 const auto start = std::chrono::steady_clock::now();
-                lastResult = solveAssignment(snapshot, mode);
+                std::size_t checkCounter = 0;
+                if (cancelRequested || hasTimeout) {
+                    solveOptions.shouldCancel = [&]() {
+                        if (cancelRequested && cancelRequested()) {
+                            cancelled = true;
+                            return true;
+                        }
+                        // 按批次采样时钟，避免每次节点检查频繁读取时钟而扭曲中位数耗时。
+                        if (hasTimeout && (++checkCounter & 1023u) == 0u) {
+                            const auto elapsed = std::chrono::steady_clock::now() - start;
+                            if (elapsed > timeoutDuration) {
+                                timedOut = true;
+                                return true;
+                            }
+                        }
+                        return false;
+                    };
+                }
+
+                // 只统计求解调用本身：不含矩阵读取、界面刷新与过程事件展示。
+                lastResult = solveAssignment(snapshot, mode, solveOptions);
                 const double elapsedMs = std::chrono::duration<double, std::milli>(
                                              std::chrono::steady_clock::now() - start)
                                              .count();
-                // 受控求解接口合入前只能在每次求解返回后判定超时，无法中断单次同步求解。
-                if (options.timeoutMilliseconds > 0.0 &&
-                    elapsedMs > options.timeoutMilliseconds) {
+                if (cancelled) {
+                    break;
+                }
+                if (timedOut || (hasTimeout && elapsedMs > options.timeoutMilliseconds)) {
                     timedOut = true;
+                    break;
+                }
+                if (lastResult.status == SolveStatus::Cancelled) {
+                    cancelled = true;
                     break;
                 }
                 durations.push_back(elapsedMs);

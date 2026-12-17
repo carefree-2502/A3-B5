@@ -32,6 +32,9 @@ public:
     // 显示一条状态说明（例如主窗口报告无法取得矩阵快照的原因）。
     void setStatusMessage(const QString& text);
 
+    // 清空旧的性能对比结果（运行中不执行），供主窗口在费用矩阵被修改后调用。
+    void clearResults();
+
     // 外部（主窗口求解）占用时禁用「开始对比」。
     void setStartEnabled(bool enabled);
 

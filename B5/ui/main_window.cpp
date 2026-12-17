@@ -264,11 +264,17 @@ void MainWindow::requestCancel() {
 }
 
 void MainWindow::onMatrixChanged() {
-    if (solving_.load()) {
+    if (solving_.load() || (performancePage_ != nullptr && performancePage_->isRunning())) {
         return;
     }
-    // 矩阵被编辑后旧结果不再对应当前输入，必须清除并提示重新求解。
+    // 矩阵被编辑后旧结果不再对应当前输入，同步清除结果页、搜索面板与性能对比页。
     resultPage_->clear();
+    if (searchPanelImpl_ != nullptr) {
+        searchPanelImpl_->reset();
+    }
+    if (performancePage_ != nullptr) {
+        performancePage_->clearResults();
+    }
     statusLabel_->setText(tr("费用矩阵已修改，请重新求解。"));
 }
 

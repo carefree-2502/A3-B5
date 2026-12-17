@@ -121,7 +121,7 @@ void PerformancePage::setupUi() {
     timeoutSpin_->setSingleStep(1000);
     timeoutSpin_->setValue(30000);
     timeoutSpin_->setToolTip(tr(
-        "单次求解耗时超过该值记为超时；受控求解接口合入前只能在求解返回后判定。"));
+        "单次求解超过该时限时将尽快中断并记为超时。"));
     controlLayout->addWidget(timeoutSpin_);
 
     controlLayout->addStretch(1);
@@ -192,6 +192,16 @@ void PerformancePage::setStatusMessage(const QString& text) {
     statusLabel_->setText(text);
 }
 
+void PerformancePage::clearResults() {
+    if (running_.load()) {
+        return;
+    }
+    report_ = PerformanceReport{};
+    resetTable();
+    summaryLabel_->clear();
+    statusLabel_->setText(tr("费用矩阵已修改，请重新开始性能对比。"));
+}
+
 void PerformancePage::setStartEnabled(bool enabled) {
     startEnabled_ = enabled;
     updateControls();
@@ -242,7 +252,7 @@ void PerformancePage::requestCancel() {
     }
     if (!cancelRequested_.exchange(true)) {
         cancelButton_->setEnabled(false);
-        statusLabel_->setText(tr("已请求取消，当前策略求解返回后停止后续策略…"));
+        statusLabel_->setText(tr("已请求取消，正在中止当前策略…"));
     }
 }
 
