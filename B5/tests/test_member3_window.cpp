@@ -102,13 +102,23 @@ void runWindowChecks() {
         require(finishedCount == index + 1 && startedCount == index + 1, "开始/结束信号次数不对");
     }
 
-    // 修改矩阵后旧结果必须清除，避免把旧分配显示在新矩阵上。
+    // 修改矩阵后旧结果与搜索面板必须同步清除，避免把旧分配或旧统计显示在新矩阵上。
+    auto* defaultSearchPanel = window.findChild<b5::SearchPanel*>();
+    require(defaultSearchPanel != nullptr, "主窗口应默认接入成员 2 的搜索面板");
+    require(control<QLabel>(*defaultSearchPanel, "visitedNodes").text() != QStringLiteral("0"),
+            "求解完成后搜索面板应有非零已访问节点数");
+
     auto& matrix = control<QTableWidget>(*input, "costMatrix");
     matrix.item(0, 0)->setText(QStringLiteral("0"));
     require(control<QLabel>(*result, "minimumTotalCost").text().isEmpty(),
             "修改矩阵后旧结果应清除");
     require(control<QLabel>(*result, "resultStatus").text() == QStringLiteral("等待求解结果。"),
             "修改矩阵后结果页应回到等待状态");
+    require(control<QLabel>(*defaultSearchPanel, "visitedNodes").text() == QStringLiteral("0"),
+            "修改矩阵后搜索面板统计应重置");
+    require(control<QLabel>(*defaultSearchPanel, "searchStatus").text() ==
+                QStringLiteral("等待求解。"),
+            "修改矩阵后搜索面板应回到等待状态");
 
     // 空单元格无法求解：不进入求解、界面保持可用、结果页显示原因。
     matrix.item(0, 1)->setText(QString());
@@ -144,6 +154,14 @@ void runWindowChecks() {
                 .contains(QStringLiteral("最优费用一致：9")),
             "性能对比摘要应显示最优费用一致");
     require(input->isEnabled() && solveButton.isEnabled(), "性能对比结束后应恢复操作");
+
+    // 性能对比完成后再修改矩阵，性能对比页的旧结果表与摘要也必须清空。
+    matrix.item(0, 0)->setText(QStringLiteral("8"));
+    require(performance->report().rows.empty(), "修改矩阵后应清空旧的性能对比报告");
+    require(benchmarkTable.item(0, 2)->text() == QStringLiteral("—"),
+            "修改矩阵后性能对比表的旧费用应重置为占位符");
+    require(control<QLabel>(window, "benchmarkSummary").text().isEmpty(),
+            "修改矩阵后性能对比摘要应清空");
 
     // 成员 2 的搜索面板默认接入；也会保留接入点，可替换或传回 nullptr 恢复占位。
     auto* searchStack = window.findChild<QStackedWidget*>(QStringLiteral("searchPanelHost"));

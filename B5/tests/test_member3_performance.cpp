@@ -4,6 +4,7 @@
 #include "model/performance.hpp"
 #include "solver/assignment_solver.hpp"
 
+#include <chrono>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -197,6 +198,60 @@ void testTiedCostMatrixStillValidates() {
     CHECK(report.allPlansValid);
 }
 
+// 单次求解中途取消：应由受控求解器在节点粒度提前打断，不会跑完完整搜索树。
+void testCancelMidSolve() {
+    b5::CostMatrix matrix(7, 7);
+    for (std::size_t r = 0; r < 7; ++r) {
+        for (std::size_t c = 0; c < 7; ++c) {
+            matrix.at(r, c) = static_cast<int>((r * 3 + c * 5) % 17 + 1);
+        }
+    }
+    b5::PerformanceOptions options;
+    options.repetitions = 1;
+    options.timeoutMilliseconds = 0.0;
+
+    int checks = 0;
+    const b5::PerformanceReport report = b5::runPerformanceComparison(
+        matrix, options, [&checks]() { return ++checks >= 25; });
+
+    CHECK(report.rows.size() == 4u);
+    CHECK(report.completedCount == 0);
+    for (const b5::PerformanceRow& row : report.rows) {
+        CHECK(row.status == b5::PerformanceStatus::Cancelled);
+        CHECK(row.completedRuns == 0);
+    }
+    // 7×7 完整朴素树有超过 13000 个节点；中途取消后展开节点应远小于完整树规模。
+    CHECK(report.rows[0].result.expandedNodes < 100u);
+}
+
+// 大矩阵单次超时：naive 策略应在中途被打断，避免一直阻塞到整棵树结束。
+void testMidSolveTimeoutAbortsLargeSearch() {
+    b5::CostMatrix matrix(10, 10);
+    for (std::size_t r = 0; r < 10; ++r) {
+        for (std::size_t c = 0; c < 10; ++c) {
+            matrix.at(r, c) = static_cast<int>((r * 7 + c * 11) % 29 + 1);
+        }
+    }
+    b5::PerformanceOptions options;
+    options.repetitions = 1;
+    options.timeoutMilliseconds = 15.0;
+
+    const auto start = std::chrono::steady_clock::now();
+    const b5::PerformanceReport report = b5::runPerformanceComparison(matrix, options);
+    const double elapsedMs = std::chrono::duration<double, std::milli>(
+                                 std::chrono::steady_clock::now() - start)
+                                 .count();
+
+    const b5::PerformanceRow* naive = findRow(report, b5::SolveMode::NaiveDfs);
+    CHECK(naive != nullptr);
+    if (naive != nullptr) {
+        CHECK(naive->status == b5::PerformanceStatus::TimedOut);
+        CHECK(naive->completedRuns == 0);
+    }
+    // 若无法中途打断，10×10 朴素 DFS 会展开约 986 万个节点；中途打断后总耗时应很快返回。
+    CHECK(elapsedMs < 5000.0);
+}
+
 } // namespace
 
 int main() {
@@ -207,6 +262,8 @@ int main() {
     testCancelBetweenStrategies();
     testRowCallbackAndInvalidMatrix();
     testTiedCostMatrixStillValidates();
+    testCancelMidSolve();
+    testMidSolveTimeoutAbortsLargeSearch();
 
     if (g_failures == 0) {
         std::cout << "B5 成员 3 性能对比自测全部通过。\n";

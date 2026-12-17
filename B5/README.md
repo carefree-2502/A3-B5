@@ -146,7 +146,7 @@ ctest --test-dir build/b5 --output-on-failure
 - 入口：`std::optional<CostMatrix> CostInputPage::matrixSnapshot(QString& errorMessage)`（`ui/cost_input_page.hpp`）。
 - 返回值是**值拷贝**的快照；主窗口在点击「求解」时取一次并保存，后台线程只读这份快照，求解结束前不重新读取界面表格。
 - 开始求解前调用 `CostInputPage::setEditingLocked(true)` 锁定录入页；完成、取消或出错后解锁。
-- 任何尺寸或单元格改动都会发出 `CostInputPage::matrixChanged()`；主窗口收到后清除旧结果并提示需要重新求解，避免把旧分配显示在新矩阵上。
+- 任何尺寸或单元格改动都会发出 `CostInputPage::matrixChanged()`；主窗口收到后同步清除结果页、搜索面板与性能对比页中的旧结果并提示需要重新求解，避免把旧分配或旧统计显示在新矩阵上。
 
 ### 进度事件与取消（成员 2 ↔ 成员 3）
 
@@ -185,4 +185,4 @@ AssignmentResult solveAssignment(const CostMatrix& cost, SolveMode mode,
   - `runPerformanceComparison(snapshot, options, cancelRequested, onStrategyFinished)` 用**同一份矩阵快照**依次运行 `naive` / `prune` / `bnb` / `astar`，只对 `solveAssignment` 调用本身计时（不含矩阵读取、界面刷新与过程展示），每个策略重复 `options.repetitions` 次取中位数；单次耗时超过 `options.timeoutMilliseconds` 记为该策略「超时」并跳过剩余重复；`cancelRequested` 返回 true 后当前与后续策略标为「取消」；
   - `PerformanceReport` 汇总四种策略的最优费用是否一致、完成策略的方案是否全部合法、是否存在并列最优方案（多个策略给出不同方案但费用相同），供界面摘要显示。
 - 界面 [`ui/performance_page.hpp`](ui/performance_page.hpp) / [`.cpp`](ui/performance_page.cpp)：顶部设置重复次数（1–20，默认 5）与单次超时（100–600000 ms，默认 30000），点击「开始对比」由主窗口取矩阵快照后启动后台线程；表格列出策略、状态、最优费用、展开节点、剪枝分支、生成节点、中位数耗时与方案校验；取消、超时与失败分别标记，不混入完成结果；页面关闭时请求取消并等待后台线程结束。
-- 性能对比核心仍直接调用两参数 `solveAssignment`，只统计调用本身的耗时；超时在单次求解返回后判定，取消在策略或重复之间生效。主窗口求解已改用成员 2 的受控入口，可按节点取消并记录事件。
+- 性能对比核心调用成员 2 的受控入口（`recordEvents = false` 关闭事件构造），在节点粒度响应取消，并按批次采样时钟以支持单次超时中途打断，避免大矩阵求解卡死且不扭曲中位数耗时。主窗口求解同样使用成员 2 的受控入口，可按节点取消并记录事件。

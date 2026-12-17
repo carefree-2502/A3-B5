@@ -29,6 +29,14 @@ _MAIN_FN_RE = re.compile(r"\bint\s+main\s*\(")
 # 已知独立测试与其直接依赖的实现文件映射；随着模块推进可直接在此登记或改由 CMake/CTest 托管
 _STANDALONE_SUITES: list[dict[str, object]] = [
     {
+        "name": "A3 成员 1 客户录入自测 (CustomerInput)",
+        "sources": [
+            "A3/tests/test_member1_input.cpp",
+            "A3/input/customer_input.cpp",
+        ],
+        "includes": ["A3/model", "A3"],
+    },
+    {
         "name": "A3 成员 2 队列自测 (WaitingQueue)",
         "sources": [
             "A3/tests/member2_test_waiting_queue.cpp",

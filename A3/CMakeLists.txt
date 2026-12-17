@@ -5,6 +5,9 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# 测试代码按仓库根目录相对路径读取 A3/data 样例，统一以仓库根目录作为 CTest 工作目录
+get_filename_component(A3_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+
 # 自动处理 Qt 的信号槽（MOC）和 .ui 界面文件（UIC）
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
@@ -75,6 +78,15 @@ add_executable(a3_bank app/main.cpp)
 target_link_libraries(a3_bank PRIVATE a3_qt_components)
 
 enable_testing()
+
+add_executable(test_member1_input tests/test_member1_input.cpp)
+target_link_libraries(test_member1_input PRIVATE a3_core)
+add_test(NAME Member1InputTests COMMAND test_member1_input)
+set_tests_properties(Member1InputTests PROPERTIES WORKING_DIRECTORY "${A3_REPO_ROOT}")
+
+add_executable(test_member1_account tests/test_member1_account.cpp)
+target_link_libraries(test_member1_account PRIVATE a3_qt_components)
+add_test(NAME Member1AccountTests COMMAND test_member1_account)
 
 add_executable(member2_test_waiting_queue tests/member2_test_waiting_queue.cpp)
 target_link_libraries(member2_test_waiting_queue PRIVATE a3_core)
