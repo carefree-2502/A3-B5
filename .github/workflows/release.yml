@@ -77,7 +77,7 @@ jobs:
           py7zrversion: ">=1.1.3"
           cache: true
 
-      - name: 构建 A3 与 B5（含 windeployqt 打包）
+      - name: 构建 A3、B5 与 Studio（含 windeployqt 打包）
         shell: bash
         run: |
           set -euo pipefail
@@ -108,8 +108,24 @@ jobs:
             BUILT_ANY=1
           fi
 
+          if [ -f "studio/CMakeLists.txt" ]; then
+            cmake -S studio -B "${RUNNER_TEMP}/build-studio" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "${RUNNER_TEMP}/build-studio" --config Release --target a3_b5_studio
+            mkdir -p "${STAGE}/Studio/data" "${STAGE}/Studio/B5/docs"
+            find "${RUNNER_TEMP}/build-studio" -type f -name "a3_b5_studio.exe" ! -path "*/CMakeFiles/*" -exec cp {} "${STAGE}/Studio/" \;
+            test -f "${STAGE}/Studio/a3_b5_studio.exe"
+            cp A3/data/customers.csv "${STAGE}/Studio/data/"
+            cp B5/data/assignment.txt "${STAGE}/Studio/data/"
+            cp README.md CONTRIBUTING.md "${STAGE}/Studio/"
+            cp B5/README.md "${STAGE}/Studio/B5/"
+            cp B5/docs/member2_search_design.md "${STAGE}/Studio/B5/docs/"
+            cp -r docs "${STAGE}/Studio/"
+            windeployqt --no-translations --qmldir studio/qml "${STAGE}/Studio/a3_b5_studio.exe"
+            BUILT_ANY=1
+          fi
+
           if [ "${BUILT_ANY}" -eq 0 ]; then
-            echo "::error::当前标签尚无 A3/CMakeLists.txt 或 B5/CMakeLists.txt，暂无可发布产物"
+            echo "::error::当前标签尚无任何可构建的 CMakeLists.txt，暂无可发布产物"
             exit 1
           fi
 
@@ -147,7 +163,7 @@ jobs:
           py7zrversion: ">=1.1.3"
           cache: true
 
-      - name: 构建 A3 与 B5
+      - name: 构建 A3、B5 与 Studio
         shell: bash
         run: |
           set -euo pipefail
@@ -176,8 +192,23 @@ jobs:
             BUILT_ANY=1
           fi
 
+          if [ -f "studio/CMakeLists.txt" ]; then
+            cmake -S studio -B "${RUNNER_TEMP}/build-studio" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "${RUNNER_TEMP}/build-studio" --config Release --target a3_b5_studio
+            mkdir -p "${STAGE}/Studio/data" "${STAGE}/Studio/B5/docs"
+            find "${RUNNER_TEMP}/build-studio" -maxdepth 3 -type f -executable -name "a3_b5_studio" ! -path "*/CMakeFiles/*" -exec cp {} "${STAGE}/Studio/" \;
+            test -x "${STAGE}/Studio/a3_b5_studio"
+            cp A3/data/customers.csv "${STAGE}/Studio/data/"
+            cp B5/data/assignment.txt "${STAGE}/Studio/data/"
+            cp README.md CONTRIBUTING.md "${STAGE}/Studio/"
+            cp B5/README.md "${STAGE}/Studio/B5/"
+            cp B5/docs/member2_search_design.md "${STAGE}/Studio/B5/docs/"
+            cp -r docs "${STAGE}/Studio/"
+            BUILT_ANY=1
+          fi
+
           if [ "${BUILT_ANY}" -eq 0 ]; then
-            echo "::error::当前标签尚无 A3/CMakeLists.txt 或 B5/CMakeLists.txt，暂无可发布产物"
+            echo "::error::当前标签尚无任何可构建的 CMakeLists.txt，暂无可发布产物"
             exit 1
           fi
 

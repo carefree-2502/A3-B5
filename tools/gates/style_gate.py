@@ -44,7 +44,7 @@ _SKIP_DIRS = {
 
 _CPP_EXTS = {".h", ".hpp", ".c", ".cc", ".cpp", ".cxx"}
 _HEADER_EXTS = {".h", ".hpp"}
-_TEXT_EXTS = _CPP_EXTS | {".py", ".md", ".yml", ".yaml", ".csv", ".txt", ".ui", ".cmake"}
+_TEXT_EXTS = _CPP_EXTS | {".py", ".md", ".yml", ".yaml", ".csv", ".txt", ".ui", ".cmake", ".qml"}
 _TEXT_NAMES = {"CMakeLists.txt", ".gitignore", ".gitattributes", ".clang-format", "LICENSE"}
 
 # 仅在繁体中出现、简体和常见代码文本不使用的字形（与同仓库风格规范对齐）

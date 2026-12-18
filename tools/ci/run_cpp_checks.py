@@ -226,15 +226,48 @@ def _run_b5_cmake(summary_lines: list[str]) -> int:
     return 0
 
 
+def _run_studio_cmake(summary_lines: list[str]) -> int:
+    """配置、编译 studio/CMakeLists.txt 并运行 CTest，验证双模块 Qt Quick 工作台集成。"""
+    with tempfile.TemporaryDirectory() as tmp:
+        build_dir = Path(tmp) / "build-studio"
+        cfg = _run(["cmake", "-S", "studio", "-B", str(build_dir), "-DCMAKE_BUILD_TYPE=Release"])
+        if cfg.returncode != 0:
+            summary_lines.append("- ❌ `studio/CMakeLists.txt` 配置失败\n")
+            return cfg.returncode
+        bld = _run(["cmake", "--build", str(build_dir), "--config", "Release"])
+        if bld.returncode != 0:
+            summary_lines.append("- ❌ `studio` 编译失败\n")
+            return bld.returncode
+        tst = _run([
+            "ctest",
+            "--test-dir",
+            str(build_dir),
+            "-C",
+            "Release",
+            "--output-on-failure",
+            "--no-tests=error",
+        ])
+        if tst.returncode != 0:
+            summary_lines.append("- ❌ `studio` 的 `ctest` 测试失败\n")
+            return tst.returncode
+    summary_lines.append("- ✅ `studio/CMakeLists.txt` 配置、编译与 `ctest` 全部通过\n")
+    return 0
+
+
 def run_qt_cmake(summary_lines: list[str], artifact_dir: Path | None = None) -> int:
-    """依次运行 A3 与 B5 的 Qt6 + CMake 构建与 CTest，任一子项目失败即返回非零。"""
+    """依次运行 A3、B5 与 Studio 的 Qt6 + CMake 构建与 CTest，任一子项目失败即返回非零。"""
     summary_lines.append("## Qt6 + CMake 构建验证\n")
     code = _run_a3_qt_cmake(summary_lines, artifact_dir=artifact_dir)
     if code != 0:
         return code
     if (ROOT / "B5" / "CMakeLists.txt").exists():
-        return _run_b5_cmake(summary_lines)
-    summary_lines.append("- ℹ️ 暂未发现 `B5/CMakeLists.txt`，B5 仅执行独立编译检查\n")
+        code = _run_b5_cmake(summary_lines)
+        if code != 0:
+            return code
+    else:
+        summary_lines.append("- ℹ️ 暂未发现 `B5/CMakeLists.txt`，B5 仅执行独立编译检查\n")
+    if (ROOT / "studio" / "CMakeLists.txt").exists():
+        return _run_studio_cmake(summary_lines)
     return 0
 
 
