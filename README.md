@@ -1,12 +1,16 @@
-# A3 银行业务模拟
+# A3-B5 数据结构课程综合设计（A3 银行业务模拟规格主文档）
 
-这是一个用 C++ 和 Qt Widgets 开发的银行排队模拟程序。登录后，可以录入客户，模拟取号、排队和办理，再查记录、看统计。
+本仓库包含数据结构课程综合设计的两项核心课题与统一可视化工作台，全部核心算法、并发调度与数据存储均以 **C++17** 实现：
 
-目前已有模块的占位文件和一份 CSV 样例。下面是开发和验收说明。
+- **A3 银行业务模拟（`A3/`）**：已完成全部 4 板块实现与 7 组 `CTest` 回归。包含 PBKDF2-HMAC-SHA256 本地账号体系、三种客户录入、手写双单链表队列与有序离散事件链表模拟、SQLite 单事务原子保存与日结统计，以及独立 `Qt6::Widgets` 桌面端（`a3_bank`）。
+- **B5 最佳任务分配方案（`B5/`）**：已完成全部核心算法、UI 与 6 组 `CTest` 回归。基于单块一维 `std::vector<int>` 行主序矩阵，实现朴素 DFS、上界剪枝、动态列最小下界分支限界与 Best-First A* 四策略求解、节点级取消/超时控制与四策略性能对比，提供纯 C++17 CLI（`b5_assignment`）与独立 `Qt6::Widgets` 桌面端（`b5_gui`）。详见 [B5/README.md](B5/README.md) 与 [B5/docs/member2_search_design.md](B5/docs/member2_search_design.md)。
+- **A3-B5 Studio 统一双模块工作台（`studio/`）**：新增的 `Qt 6 Quick`（QML + 纯 C++17 控制器 + `QPainter` 矢量画布）桌面工作台（`a3_b5_studio`），非侵入式静态链接复用 `A3/` 与 `B5/` 原有核心源码，提供暖纸编辑风首页、轮播灯箱、内置 GFM Markdown 文档阅读器、A3 实时甘特图及 B5 可缩放状态空间树与性能对比图。
+
+> **全局架构与协作索引**：项目全局系统架构图与完整技术栈请见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；分支流、代码风格门禁与 CI/CD 规范请见 [CONTRIBUTING.md](CONTRIBUTING.md)。本文档下文为 **A3 银行业务模拟** 的唯一权威规格与验收标准。
 
 ## 目录与文件存放
 
-A3 的代码和样例都放在 `A3/`。下表的路径以 `A3/` 为基准。
+仓库顶层目录包括 `A3/`、`B5/`、`studio/`、`docs/`、`tools/` 与 `.github/`。其中 A3 的代码和样例均放在 `A3/`，下表路径以 `A3/` 为基准：
 
 | 目录或文件 | 用途 | 负责人 |
 | --- | --- | --- |
@@ -18,10 +22,11 @@ A3 的代码和样例都放在 `A3/`。下表的路径以 `A3/` 为基准。
 | `records/` | 连接 SQLite，建表，保存、查询和更正记录。 | 成员 4 |
 | `statistics/` | 统计办理人数和平均逗留时间。 | 成员 4 |
 | `account/` | 注册、登录、账号管理和窗口切换。 | 成员 1 |
-| `ui/` | 放各页面的 `.hpp`、`.cpp` 文件。用 Qt Designer 做的页面另有 `.ui` 文件。 | 各成员负责自己的页面，成员 4 组装业务主窗口 |
-| `CMakeLists.txt` | 配置源码、界面文件和 Qt 模块。 | 成员 4 |
+| `ui/` | 放各页面的 `.hpp`、`.cpp` 文件。 | 各成员负责自己的页面，成员 4 组装业务主窗口 |
+| `tests/` | 覆盖客户录入、手写队列、模拟引擎、统计、SQLite 事务与主窗口的 7 组自动化测试。 | 各板块负责人与成员 4 |
+| `CMakeLists.txt` | 配置源码、界面文件、Qt 模块与 `CTest` 目标。 | 成员 4 |
 
-已有文件见第 4 节。空目录可以在添加第一个文件时创建。成员 4 可以按实际文件位置调整目录和 CMake 配置。
+四个板块均已落地实现并通过双平台 CI 验证，详细分工见第 4 节。
 
 ## 1. 程序怎么用
 
@@ -237,15 +242,50 @@ name,arrival_minute,service_type,service_minutes
 | 把办理 8 分钟的特殊业务改为一般业务，或把开始和结束时间设为相同 | 保存时报错。一般业务最多 5 分钟，两类业务的办理时长都大于零。 |
 | 注册、修改资料和密码后重启 | 新密码可登录，修改后的资料和历史记录仍可查询。 |
 
-## 7. 构建和运行
+## 7. 构建、测试和运行
 
-成员 4 在 `A3/CMakeLists.txt` 中链接 `Qt6::Widgets`（界面）、`Qt6::Sql`（SQLite）和 `Qt6::Network`（密码派生）。配置完成后，在 Qt Creator 打开该文件，选择桌面 Qt Kit 并构建。
+仓库使用 **C++17**、**CMake >= 3.16** 与 **Qt 6**（开发基线 Qt 6.12，CI 在 Ubuntu 与 Windows 双平台持续验证）。三个子工程均独立可构建：
 
-运行后注册并登录，检查个人账号页和三个业务页签。导入 `A3/data/customers.csv`，启动模拟并保存。选中营业日，查询 `003` 并核对统计。更正一条记录后，再确认统计已刷新。
+### 构建各可执行程序
+
+```bash
+# 1. A3 银行业务模拟（Qt Widgets：a3_bank + 7 组 CTest）
+cmake -S A3 -B build/a3 -DCMAKE_BUILD_TYPE=Release
+cmake --build build/a3 --config Release
+ctest --test-dir build/a3 -C Release --output-on-failure
+
+# 2. B5 最佳任务分配（CLI b5_assignment + Qt Widgets b5_gui + 6 组 CTest）
+cmake -S B5 -B build/b5 -DCMAKE_BUILD_TYPE=Release
+cmake --build build/b5 --config Release
+ctest --test-dir build/b5 -C Release --output-on-failure
+
+# 3. A3-B5 Studio 统一双模块工作台（Qt Quick：a3_b5_studio + 集成/UI 回归自测）
+cmake -S studio -B build/studio -DCMAKE_BUILD_TYPE=Release
+cmake --build build/studio --config Release
+ctest --test-dir build/studio -C Release --output-on-failure
+```
+
+> Windows 若通过 Qt MinGW 构建，建议配合 `-G Ninja`；打包独立便携版时请另建目录（如 `build/studio-dist`）运行 `windeployqt --no-translations --qmldir studio/qml`，避免污染测试构建目录。
+
+### 一键门禁与全量自动化校验
+
+```bash
+# 代码风格、简体中文注释、A3 手写数据结构红线与仓库卫生门禁
+python -X utf8 tools/gates/style_gate.py --repo-hygiene
+python -X utf8 -m unittest tools/gates/test_style_gate.py -v
+
+# 纯 C++17 独立单测（7 组）与全量 Qt6 CMake/CTest（A3 + B5 + Studio 共 14 组）
+python -X utf8 tools/ci/run_cpp_checks.py --mode standalone
+python -X utf8 tools/ci/run_cpp_checks.py --mode qt-cmake
+```
+
+### A3 端到端验收路径
+
+运行 `a3_bank` 或 `a3_b5_studio` 后注册并登录，检查个人账号页与三个业务页签。导入 `A3/data/customers.csv`，启动模拟并保存。选中营业日，查询 `003` 并核对统计（一般 3 人均留 `3.67` 分钟，特殊 2 人均留 `14.50` 分钟）；更正一条记录后再确认统计已实时刷新。
 
 ## 8. 附录：共用类型和接口
 
-以下是待各负责人写入对应文件的 C++17 头文件骨架，尚不代表这些功能已经实现。四个人只引用这些共用定义，不在自己的模块另建一份。界面可以用 Qt 类型，跨模块交接使用下列类型；`std::string` 中的中文统一用 UTF-8。CSV 的下划线列名在读取时转换为下面的字段名。
+以下 C++17 公共头文件已全部在 `A3/model/` 中落地并作为四个板块与 `studio/` 的统一契约。所有模块直接引用这些共用定义，不在各自模块另建一份。界面可以使用 Qt 类型，跨模块交接使用下列类型；`std::string` 中的中文统一用 UTF-8。CSV 的下划线列名在读取时转换为下面的字段名。
 
 ### `model/customer.hpp`｜成员 1 维护
 
