@@ -92,11 +92,11 @@ public:
     bool inputNoticeIsError() const { return inputNoticeIsError_; }
 
     QString businessDate() const { return businessDate_; }
-    void setBusinessDate(const QString& date);
+    Q_INVOKABLE void setBusinessDate(const QString& date);
     int generalWindowCount() const { return generalWindowCount_; }
-    void setGeneralWindowCount(int count);
+    Q_INVOKABLE void setGeneralWindowCount(int count);
     int specialWindowCount() const { return specialWindowCount_; }
-    void setSpecialWindowCount(int count);
+    Q_INVOKABLE void setSpecialWindowCount(int count);
     bool simRunning() const { return simRunning_; }
     bool simPaused() const { return simPaused_; }
     bool simFinished() const { return simFinished_; }
@@ -104,7 +104,7 @@ public:
     int displayMinute() const { return displayMinute_; }
     QString currentTimeText() const;
     int speedMultiplier() const { return speedMultiplier_; }
-    void setSpeedMultiplier(int multiplier);
+    Q_INVOKABLE void setSpeedMultiplier(int multiplier);
     QString simStatusText() const { return simStatusText_; }
     int servedCount() const;
     QVariantList windows() const;
@@ -197,7 +197,7 @@ private:
     QString businessDate_;
     int generalWindowCount_ = 3;
     int specialWindowCount_ = 1;
-    a3::BankSimulation simulation_;
+    std::unique_ptr<a3::BankSimulation> simulation_ = std::make_unique<a3::BankSimulation>();
     a3::SimulationResult lastResult_;
     QTimer simTimer_;
     bool simRunning_ = false;
