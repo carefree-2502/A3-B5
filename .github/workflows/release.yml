@@ -237,6 +237,7 @@ jobs:
       - name: 生成 SHA-256 校验清单并发布 Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           TAG="${{ needs.prepare.outputs.tag }}"
