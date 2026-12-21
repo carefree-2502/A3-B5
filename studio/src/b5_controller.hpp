@@ -78,7 +78,7 @@ public:
     bool inputNoticeIsError() const { return inputNoticeIsError_; }
 
     int solveMode() const { return static_cast<int>(solveMode_); }
-    void setSolveMode(int mode);
+    Q_INVOKABLE void setSolveMode(int mode);
     bool solving() const { return solving_.load(); }
     QString solveStatusText() const { return solveStatusText_; }
     bool hasResult() const { return hasResult_; }
@@ -96,7 +96,7 @@ public:
     int replayStep() const { return replayStep_; }
     int replayTotalSteps() const { return static_cast<int>(lastResult_.events.size()); }
     int replaySpeedMs() const { return replaySpeedMs_; }
-    void setReplaySpeedMs(int ms);
+    Q_INVOKABLE void setReplaySpeedMs(int ms);
     QString replaySummaryText() const { return replaySummaryText_; }
     QString replayCurrentCostText() const { return replayCurrentCostText_; }
     QString replayBestCostText() const { return replayBestCostText_; }
@@ -106,9 +106,9 @@ public:
     QVariantList replayLogItems() const { return replayLogItems_; }
 
     int benchmarkRepetitions() const { return benchmarkRepetitions_; }
-    void setBenchmarkRepetitions(int count);
+    Q_INVOKABLE void setBenchmarkRepetitions(int count);
     int benchmarkTimeoutMs() const { return benchmarkTimeoutMs_; }
-    void setBenchmarkTimeoutMs(int ms);
+    Q_INVOKABLE void setBenchmarkTimeoutMs(int ms);
     bool benchmarkRunning() const { return benchmarkRunning_.load(); }
     QString benchmarkStatus() const { return benchmarkStatus_; }
     QString benchmarkSummary() const { return benchmarkSummary_; }

@@ -20,6 +20,7 @@
 #include <QImage>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlExpression>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -248,6 +249,53 @@ void testQmlEngineLoadsMainWithoutErrors(const QTemporaryDir& tempDir) {
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/Studio/qml/Main.qml")));
     CHECK(!engine.rootObjects().isEmpty());
     CHECK(warningCount == 0);
+
+    // 验证 QML JS 引擎可直接调用 A3/B5 控制器的所有属性设置与模拟控制方法（防回归 TypeError）
+    if (!engine.rootObjects().isEmpty()) {
+        auto evalQml = [&](const QString& script) {
+            QQmlExpression expr(engine.rootContext(), engine.rootObjects().first(), script);
+            const QVariant result = expr.evaluate();
+            if (expr.hasError()) {
+                ++g_failures;
+                std::cerr << "QML EXPR ERROR: " << expr.error().toString().toStdString() << '\n';
+            }
+            return result;
+        };
+
+        CHECK(a3.loadSampleCustomers());
+        evalQml(QStringLiteral("a3Controller.setBusinessDate('2026-12-21');"
+                               "a3Controller.setGeneralWindowCount(4);"
+                               "a3Controller.setSpecialWindowCount(2);"
+                               "a3Controller.setSpeedMultiplier(4);"
+                               "a3Controller.stepSimulation();"
+                               "a3Controller.runToCompletion();"));
+        CHECK(a3.businessDate() == QStringLiteral("2026-12-21"));
+        CHECK(a3.generalWindowCount() == 4);
+        CHECK(a3.specialWindowCount() == 2);
+        CHECK(a3.speedMultiplier() == 4);
+        CHECK(a3.simFinished());
+        CHECK(a3.servedCount() == 5);
+
+        // 重置后应彻底清空内部模拟状态，且可重新修改窗口数并立即生效预览
+        evalQml(QStringLiteral("a3Controller.resetSimulation();"
+                               "a3Controller.setGeneralWindowCount(3);"
+                               "a3Controller.setSpecialWindowCount(1);"));
+        CHECK(!a3.simRunning() && !a3.simFinished() && !a3.hasSimResult());
+        CHECK(a3.servedCount() == 0);
+        CHECK(a3.windows().size() == 4);
+        CHECK(a3.simulationRecords().empty());
+
+        evalQml(QStringLiteral("b5Controller.setSolveMode(1);"
+                               "b5Controller.setReplaySpeedMs(120);"
+                               "b5Controller.setBenchmarkRepetitions(3);"
+                               "b5Controller.setBenchmarkTimeoutMs(12000);"
+                               "b5Controller.setSolveMode(2);"));
+        CHECK(b5.solveMode() == 2);
+        CHECK(b5.replaySpeedMs() == 120);
+        CHECK(b5.benchmarkRepetitions() == 3);
+        CHECK(b5.benchmarkTimeoutMs() == 12000);
+        CHECK(warningCount == 0);
+    }
 
     // 验证「组员分工」分段切换与「设计文档」折叠行在连续悬停移动时无闪烁丢焦
     if (!engine.rootObjects().isEmpty()) {

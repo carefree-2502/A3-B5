@@ -205,8 +205,8 @@ int A3Controller::servedCount() const {
 
 QVariantList A3Controller::windows() const {
     QVariantList list;
-    if (simulation_.prepared()) {
-        for (const a3::Window& w : simulation_.windows()) {
+    if (simulation_->prepared()) {
+        for (const a3::Window& w : simulation_->windows()) {
             QVariantMap map;
             map.insert(QStringLiteral("number"), w.number);
             map.insert(QStringLiteral("isSpecial"), w.type == a3::WindowType::Special);
@@ -216,7 +216,7 @@ QVariantList A3Controller::windows() const {
             map.insert(QStringLiteral("busy"), w.isBusy());
             if (w.currentCustomer.has_value()) {
                 const a3::Customer& c = *w.currentCustomer;
-                const auto startOpt = simulation_.windowStartMinute(w.number);
+                const auto startOpt = simulation_->windowStartMinute(w.number);
                 const int startMin = startOpt.value_or(displayMinute_);
                 const int elapsed = std::max(0, displayMinute_ - startMin);
                 map.insert(QStringLiteral("ticketText"), formatTicket(c.ticketNumber));
@@ -281,10 +281,10 @@ QVariantList A3Controller::windows() const {
 
 QVariantList A3Controller::generalQueue() const {
     QVariantList list;
-    if (!simulation_.prepared()) {
+    if (!simulation_->prepared()) {
         return list;
     }
-    for (const a3::Customer& c : simulation_.waitingQueue().generalCustomers()) {
+    for (const a3::Customer& c : simulation_->waitingQueue().generalCustomers()) {
         QVariantMap map;
         map.insert(QStringLiteral("ticketText"), formatTicket(c.ticketNumber));
         map.insert(QStringLiteral("name"), QString::fromStdString(c.name));
@@ -296,10 +296,10 @@ QVariantList A3Controller::generalQueue() const {
 
 QVariantList A3Controller::specialQueue() const {
     QVariantList list;
-    if (!simulation_.prepared()) {
+    if (!simulation_->prepared()) {
         return list;
     }
-    for (const a3::Customer& c : simulation_.waitingQueue().specialCustomers()) {
+    for (const a3::Customer& c : simulation_->waitingQueue().specialCustomers()) {
         QVariantMap map;
         map.insert(QStringLiteral("ticketText"), formatTicket(c.ticketNumber));
         map.insert(QStringLiteral("name"), QString::fromStdString(c.name));
@@ -313,7 +313,7 @@ const std::vector<a3::ServiceRecord>& A3Controller::simulationRecords() const {
     if (hasSimResult_) {
         return lastResult_.records;
     }
-    return simulation_.records();
+    return simulation_->records();
 }
 
 QVariantList A3Controller::savedRecordsList() const {
@@ -551,7 +551,7 @@ bool A3Controller::startSimulation() {
     request.config.specialWindowCount = specialWindowCount_;
 
     std::string error;
-    if (!simulation_.prepare(request, error)) {
+    if (!simulation_->prepare(request, error)) {
         simStatusText_ = QStringLiteral("无法启动模拟：%1").arg(QString::fromStdString(error));
         simRunning_ = false;
         simPaused_ = false;
@@ -566,13 +566,13 @@ bool A3Controller::startSimulation() {
     hasSimResult_ = false;
     lastResult_ = a3::SimulationResult{};
 
-    if (simulation_.finished()) {
+    if (simulation_->finished()) {
         // 空客户列表按规格直接结束。
         simRunning_ = false;
         simPaused_ = false;
         simFinished_ = true;
         hasSimResult_ = true;
-        lastResult_ = simulation_.result();
+        lastResult_ = simulation_->result();
         simStatusText_ = QStringLiteral("客户列表为空，模拟直接结束（0 人办理）。");
         refreshSimSummary();
         emit simulationChanged();
@@ -586,21 +586,21 @@ bool A3Controller::startSimulation() {
     simStatusText_ = QStringLiteral("模拟进行中：按「先办结 → 再入队 → 最后叫号」逐分钟推进。");
 
     // 若 08:00 就有事件，立即处理第 0 分钟让界面马上呈现开场变化。
-    const auto firstEvent = simulation_.nextEventMinute();
+    const auto firstEvent = simulation_->nextEventMinute();
     if (firstEvent.has_value() && *firstEvent == 0) {
         std::string stepError;
-        if (!simulation_.step(stepError)) {
+        if (!simulation_->step(stepError)) {
             simStatusText_ = QStringLiteral("模拟异常：%1").arg(QString::fromStdString(stepError));
             simRunning_ = false;
             emit simulationChanged();
             return false;
         }
-        displayMinute_ = simulation_.currentMinute();
-        if (simulation_.finished()) {
+        displayMinute_ = simulation_->currentMinute();
+        if (simulation_->finished()) {
             simRunning_ = false;
             simFinished_ = true;
             hasSimResult_ = true;
-            lastResult_ = simulation_.result();
+            lastResult_ = simulation_->result();
             simStatusText_ = QStringLiteral("模拟已完成，共办理 %1 位客户，可点击「保存结果」。")
                                  .arg(lastResult_.records.size());
         }
@@ -633,7 +633,7 @@ void A3Controller::togglePauseSimulation() {
 }
 
 bool A3Controller::stepSimulation() {
-    if (!simulation_.prepared() || simulation_.finished()) {
+    if (!simulation_->prepared() || simulation_->finished()) {
         if (!simRunning_ && !simFinished_) {
             if (!startSimulation()) {
                 return false;
@@ -653,19 +653,19 @@ bool A3Controller::stepSimulation() {
     simTimer_.stop();
     simPaused_ = true;
     std::string error;
-    if (!simulation_.step(error)) {
+    if (!simulation_->step(error)) {
         simStatusText_ = QStringLiteral("单步推进失败：%1").arg(QString::fromStdString(error));
         simRunning_ = false;
         emit simulationChanged();
         return false;
     }
-    displayMinute_ = simulation_.currentMinute();
-    if (simulation_.finished()) {
+    displayMinute_ = simulation_->currentMinute();
+    if (simulation_->finished()) {
         simRunning_ = false;
         simPaused_ = false;
         simFinished_ = true;
         hasSimResult_ = true;
-        lastResult_ = simulation_.result();
+        lastResult_ = simulation_->result();
         simStatusText_ = QStringLiteral("模拟已完成，共办理 %1 位客户，可点击「保存结果」。")
                              .arg(lastResult_.records.size());
     } else {
@@ -681,7 +681,7 @@ bool A3Controller::stepSimulation() {
 }
 
 bool A3Controller::runToCompletion() {
-    if (!simulation_.prepared() || simFinished_) {
+    if (!simulation_->prepared() || simFinished_) {
         a3::SimulationRequest request;
         request.businessDate = businessDate_.toStdString();
         request.customers = customers_;
@@ -689,7 +689,7 @@ bool A3Controller::runToCompletion() {
         request.config.specialWindowCount = specialWindowCount_;
 
         std::string error;
-        if (!simulation_.prepare(request, error)) {
+        if (!simulation_->prepare(request, error)) {
             simStatusText_ = QStringLiteral("无法运行模拟：%1").arg(QString::fromStdString(error));
             emit simulationChanged();
             return false;
@@ -698,8 +698,8 @@ bool A3Controller::runToCompletion() {
 
     simTimer_.stop();
     std::string error;
-    while (!simulation_.finished()) {
-        if (!simulation_.step(error)) {
+    while (!simulation_->finished()) {
+        if (!simulation_->step(error)) {
             simStatusText_ = QStringLiteral("模拟中断：%1").arg(QString::fromStdString(error));
             simRunning_ = false;
             simPaused_ = false;
@@ -708,12 +708,12 @@ bool A3Controller::runToCompletion() {
         }
     }
 
-    displayMinute_ = simulation_.currentMinute();
+    displayMinute_ = simulation_->currentMinute();
     simRunning_ = false;
     simPaused_ = false;
     simFinished_ = true;
     hasSimResult_ = true;
-    lastResult_ = simulation_.result();
+    lastResult_ = simulation_->result();
     simStatusText_ = QStringLiteral("模拟已完成（共 %1 位客户），可点击「保存结果」。")
                          .arg(lastResult_.records.size());
     refreshSimSummary();
@@ -724,6 +724,7 @@ bool A3Controller::runToCompletion() {
 
 void A3Controller::resetSimulation() {
     simTimer_.stop();
+    simulation_ = std::make_unique<a3::BankSimulation>();
     simRunning_ = false;
     simPaused_ = false;
     simFinished_ = false;
@@ -740,18 +741,18 @@ void A3Controller::resetSimulation() {
 }
 
 void A3Controller::onSimulationTick() {
-    if (!simRunning_ || simPaused_ || simulation_.finished()) {
+    if (!simRunning_ || simPaused_ || simulation_->finished()) {
         simTimer_.stop();
         return;
     }
 
-    const auto nextEvent = simulation_.nextEventMinute();
+    const auto nextEvent = simulation_->nextEventMinute();
     if (!nextEvent.has_value()) {
         simTimer_.stop();
         simRunning_ = false;
         simFinished_ = true;
         hasSimResult_ = true;
-        lastResult_ = simulation_.result();
+        lastResult_ = simulation_->result();
         refreshSimSummary();
         emit simulationChanged();
         emit simCanvasUpdated();
@@ -768,21 +769,21 @@ void A3Controller::onSimulationTick() {
     }
 
     std::string error;
-    if (!simulation_.step(error)) {
+    if (!simulation_->step(error)) {
         simTimer_.stop();
         simRunning_ = false;
         simStatusText_ = QStringLiteral("模拟异常：%1").arg(QString::fromStdString(error));
         emit simulationChanged();
         return;
     }
-    displayMinute_ = simulation_.currentMinute();
-    if (simulation_.finished()) {
+    displayMinute_ = simulation_->currentMinute();
+    if (simulation_->finished()) {
         simTimer_.stop();
         simRunning_ = false;
         simPaused_ = false;
         simFinished_ = true;
         hasSimResult_ = true;
-        lastResult_ = simulation_.result();
+        lastResult_ = simulation_->result();
         simStatusText_ = QStringLiteral("模拟已完成，共办理 %1 位客户，可点击「保存结果」。")
                              .arg(lastResult_.records.size());
     } else {
