@@ -1,3 +1,5 @@
+// 独立版的页签在这里连接。客户名单从录入送到模拟，模拟结束的结果再送去保存和统计。
+
 #include "main_window.hpp"
 
 #include "member1_style.hpp"

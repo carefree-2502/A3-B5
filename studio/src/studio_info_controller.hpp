@@ -1,3 +1,6 @@
+// 从首页打开文档时查找本地文件，把 Markdown 转成可显示的内容。相对链接要以当前文档的位置为准。
+// 相关接口：StudioInfoController、resolveRepoFile。
+
 #pragma once
 
 #include <QObject>

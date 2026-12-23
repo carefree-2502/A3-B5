@@ -1,3 +1,5 @@
+// 在这里选择重复次数和超时上限。留意每一种策略完成后怎样增加一行，以及中途取消时哪些数据有效。
+
 #include "performance_page.hpp"
 
 #include "page_style.hpp"
@@ -264,6 +266,7 @@ void PerformancePage::updateControls() {
     cancelButton_->setEnabled(running);
 }
 
+// 一行对应一种策略，先区分正常结束、超时、取消，再决定哪些数值有比较意义。
 void PerformancePage::showRow(const PerformanceRow& row) {
     const int tableRow = static_cast<int>(row.mode);
     if (tableRow < 0 || tableRow >= table_->rowCount()) {
@@ -323,6 +326,7 @@ void PerformancePage::showRow(const PerformanceRow& row) {
     }
 }
 
+// 完整汇总到这里才能比较各个策略的结果。耗时排序不能说明方案的费用是否正确。
 void PerformancePage::finishComparison(const PerformanceReport& report) {
     if (worker_.joinable()) {
         worker_.join();

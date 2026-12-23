@@ -1,3 +1,5 @@
+// 保存以一天为单位，查询和更正以一天中的一张票为单位。先看 replaceRecordsForDate，再看 findRecord。
+
 #include "customer_records.hpp"
 
 #include "../statistics/daily_statistics.hpp"
@@ -51,6 +53,7 @@ bool failWithRollback(QSqlDatabase& database, const QString& reason, QString& er
 }
 
 // 从已经定位到某一行结果的 QSqlQuery 中读取 8 个字段（避免 find 和 list 写两遍映射）。
+// 把数据库的一行转回模拟和统计都认识的记录。SELECT 字段的排列必须与这里读取的列号保持一致。
 bool readRecordRow(const QSqlQuery& query, ServiceRecord& record, QString& errorMessage) {
     ServiceType type = ServiceType::General;
     if (!parseServiceType(query.value(3).toString(), type)) {
@@ -78,6 +81,7 @@ bool validateRecordBatch(const std::vector<ServiceRecord>& records, const std::s
         return false;
     }
 
+    // 表中号码只在一天内唯一。这里检查这一批是否混入其他营业日，或出现两条同号记录。
     std::unordered_set<int> seenTickets;
     for (const ServiceRecord& record : records) {
         if (record.businessDate != businessDate) {
@@ -98,6 +102,7 @@ bool validateRecordBatch(const std::vector<ServiceRecord>& records, const std::s
     return true;
 }
 
+// 查到 0 条和查询失败要区分。失败不能当作空库，否则可能绕过同日覆盖提示。
 std::optional<int> countRecordsByDate(const QSqlDatabase& database, const std::string& businessDate,
                                       QString& errorMessage) {
     if (!ensureDatabaseOpen(database, errorMessage)) {
@@ -120,6 +125,7 @@ std::optional<int> countRecordsByDate(const QSqlDatabase& database, const std::s
 
 bool replaceRecordsForDate(QSqlDatabase& database, const std::string& businessDate,
                            const std::vector<ServiceRecord>& records, QString& errorMessage) {
+    // 先完整检查，后开启事务。无效时间和重复号码可以在写库前拒绝，缩短事务持有时间。
     if (!validateRecordBatch(records, businessDate, errorMessage)) {
         return false;
     }
@@ -131,6 +137,7 @@ bool replaceRecordsForDate(QSqlDatabase& database, const std::string& businessDa
         return false;
     }
 
+    // 删除条件只带本次营业日。若新名单为空，后面的插入循环不执行，提交就是清空这一天。
     QSqlQuery deleteQuery(database);
     deleteQuery.prepare(QStringLiteral("DELETE FROM service_records WHERE business_date = ?"));
     deleteQuery.addBindValue(toQString(businessDate));
@@ -154,17 +161,20 @@ bool replaceRecordsForDate(QSqlDatabase& database, const std::string& businessDa
         insertQuery.bindValue(5, *record.startMinute);
         insertQuery.bindValue(6, *record.endMinute);
         insertQuery.bindValue(7, *record.serviceMinutes);
+        // 即使前三条已经写入，第四条失败时也一起撤销。回滚还会恢复前面删除的旧记录。
         if (!insertQuery.exec()) {
             return failWithRollback(database, insertQuery.lastError().text(), errorMessage);
         }
     }
 
+    // 只有提交成功才向页面报告保存成功。逐条提交会让读者看到半天的记录。
     if (!database.commit()) {
         return failWithRollback(database, database.lastError().text(), errorMessage);
     }
     return true;
 }
 
+// 用日期和票号联合查找。姓名可能重复，同一个号码也可能在另一天重新发出。
 std::optional<ServiceRecord> findRecord(const QSqlDatabase& database,
                                         const std::string& businessDate, int ticketNumber,
                                         QString& errorMessage) {
@@ -243,6 +253,7 @@ std::vector<std::string> listBusinessDates(const QSqlDatabase& database, QString
     return dates;
 }
 
+// 更正只改非关键字段。先校验时间关系，再按原营业日和原号码定位，不能让记录悄悄换到另一人名下。
 bool updateRecord(QSqlDatabase& database, const std::string& businessDate, int originalTicketNumber,
                   const ServiceRecord& updated, QString& errorMessage) {
     if (!ensureDatabaseOpen(database, errorMessage)) {

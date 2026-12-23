@@ -1,8 +1,9 @@
+// 一排按钮共享选中下标。下标代表位置，实际倍速或类别由使用这个控件的页面换算。
+
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// 克制连体分段选择器：用于倍速、业务类型、回放速率与坐标轴模式切换，避免零散按钮墙。
 Rectangle {
     id: root
 

@@ -1,3 +1,5 @@
+// 窗口决定能叫哪类客户，当前客户决定它是否空闲。办结时要释放占用，之后才能再次叫号。
+
 #pragma once
 
 #include "customer.hpp"

@@ -1,3 +1,6 @@
+// taskToPerson 按任务存人，屏幕编号比数组下标大一。样例内部是 1、0、2，界面显示 2、1、3。
+// 先看 status 确认搜索完成，再看费用。取消时即使曾找到方案，也不能断言它最优。
+
 #pragma once
 
 #include <cstddef>

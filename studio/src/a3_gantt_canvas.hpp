@@ -1,3 +1,6 @@
+// 模拟页读本轮状态，记录页读已保存数据。查号高亮只改变画法，不改变记录。
+// 实现细节见同目录 a3_gantt_canvas.cpp。
+
 #pragma once
 
 #include "a3_controller.hpp"

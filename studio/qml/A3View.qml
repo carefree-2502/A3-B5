@@ -1,3 +1,6 @@
+// 页面只把输入交给 a3Controller。按顺序找客户录入、单步、保存结果、查号定位四个操作。
+// 看见 onClicked 时，沿调用名去 a3_controller.cpp。窗口如何选人还要再进 BankSimulation。
+
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
@@ -5,8 +8,6 @@ import QtQuick.Layouts
 import Studio.Canvas 1.0
 
 // A3 银行业务模拟模块视图：
-// 扁平暖纸编辑风工作台，以 1px 发丝线与清晰排版留白组织信息，
-// 零圆角盒堆叠、零竖线彩条，并辅以定制编辑墨线插画呈现账号门禁与安全设置。
 Item {
     id: root
 
@@ -104,7 +105,7 @@ Item {
             }
 
             Text {
-                text: "确认后将在同一 SQLite 事务内先删旧记录再写入全部新记录，任一步失败将自动回滚；取消则保持数据库不变。"
+                text: "只替换所选日期的记录。写入失败会恢复原记录，取消则保留原样。"
                 color: Theme.inkSecondary
                 font.family: Theme.fontFamily
                 font.pixelSize: 13
@@ -169,7 +170,7 @@ Item {
 
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
 
-            Text { text: "客户姓名"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
+            Text { text: "客户姓名（以下时间均从 08:00 起算，单位为分钟）"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
             StudioField {
                 id: editNameField
                 objectName: "editNameField"
@@ -194,9 +195,9 @@ Item {
                 rowSpacing: 6
                 Layout.fillWidth: true
                 Layout.topMargin: 2
-                Text { text: "到达分钟 (0–719)"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
-                Text { text: "开始办理分钟"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
-                Text { text: "结束办理分钟"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                Text { text: "到达 (0–719)"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                Text { text: "开始办理"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                Text { text: "结束办理"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
                 StudioSpinBox { id: editArrivalSpin; objectName: "editArrivalSpin"; from: 0; to: 719; value: 0; editable: true; Layout.fillWidth: true }
                 StudioSpinBox { id: editStartSpin; objectName: "editStartSpin"; from: 0; to: 1440; value: 0; editable: true; Layout.fillWidth: true }
                 StudioSpinBox { id: editEndSpin; objectName: "editEndSpin"; from: 1; to: 1440; value: 1; editable: true; Layout.fillWidth: true }
@@ -254,7 +255,6 @@ Item {
         }
     }
 
-    // 1. 未登录状态：暖纸编辑双栏账号门禁（零深黑重色块，定制建筑墨线插画 + 呼吸感表单）
     Item {
         id: authGate
         anchors.fill: parent
@@ -271,7 +271,6 @@ Item {
                 anchors.fill: parent
                 spacing: 0
 
-                // 左侧编辑插画与说明
                 ColumnLayout {
                     Layout.preferredWidth: 400
                     Layout.fillHeight: true
@@ -299,7 +298,7 @@ Item {
                     }
 
                     Text {
-                        text: "采用本地 SQLite 账本与 PBKDF2-HMAC-SHA256（60 万次迭代 + 独立随机盐）守护操作员账号。登录后即可编排客户、观察手写链表队列与动态窗口流转。"
+                        text: "登录后可以录入客户、调整窗口数，查看每天的排队和办理记录。首次使用请先注册本机账号。"
                         color: Theme.inkSecondary
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
@@ -309,7 +308,6 @@ Item {
                     }
                 }
 
-                // 中央 1px 发丝分割线
                 Rectangle {
                     Layout.preferredWidth: 1
                     Layout.fillHeight: true
@@ -359,7 +357,7 @@ Item {
 
                     Text {
                         text: authGate.registerMode
-                              ? "创建本地唯一用户名与登录密码，密钥将自动加盐派生后落库。"
+                              ? "请设置用户名和密码。账号只在这台电脑上使用。"
                               : "输入本地已注册的操作员凭据以进入营业厅模拟与账本统计。"
                         color: Theme.inkMuted
                         font.family: Theme.fontFamily
@@ -423,7 +421,7 @@ Item {
                         Layout.topMargin: 10
                         implicitHeight: 42
                         variant: "primary"
-                        text: authGate.registerMode ? "创建账号并加密落库" : "登录进入 A3 工作区"
+                        text: authGate.registerMode ? "注册账号" : "登录"
                         onClicked: {
                             if (authGate.registerMode) {
                                 if (a3Controller.registerUser(authUsername.text, authPassword.text, authConfirm.text)) {
@@ -450,7 +448,6 @@ Item {
         visible: a3Controller.loggedIn
         spacing: 16
 
-        // 顶部下划线子导航条（无卡片套壳，仅 1px 底部发丝分隔）
         Item {
             Layout.fillWidth: true
             implicitHeight: 46
@@ -547,11 +544,11 @@ Item {
             Layout.fillHeight: true
             currentIndex: root.currentSubTab
 
-            // === 子页 0：客户录入（左编排面板 | 1px 竖发丝线 | 右宽松客户清单表） ===
+            // 暂停时本轮仍占用原名单。结束或重置后再编辑，避免画面和实际排队人员不同。
             RowLayout {
+                enabled: !a3Controller.simRunning
                 spacing: 0
 
-                // 左侧：扁平导入与单条录入工作栏（零堆叠、零套盒）
                 ScrollView {
                     Layout.preferredWidth: 320
                     Layout.fillHeight: true
@@ -571,7 +568,7 @@ Item {
                         }
 
                         StudioButton {
-                            text: "加载官方 5 人固定样例"
+                            text: "加载 5 人样例"
                             variant: "primary"
                             implicitHeight: 36
                             Layout.fillWidth: true
@@ -623,7 +620,7 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 6
-                            Text { text: "客户姓名"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                            Text { text: "客户姓名（以下时间均从 08:00 起算，单位为分钟）"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
                             StudioField {
                                 id: newNameField
                                 placeholderText: "例如：陈晓"
@@ -638,7 +635,7 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 6
-                                Text { text: "到达分钟 (0–719)"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                                Text { text: "到达 (0–719)"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
                                 StudioSpinBox {
                                     id: newArrivalSpin
                                     from: 0; to: 719; value: 0
@@ -701,7 +698,6 @@ Item {
                     }
                 }
 
-                // 竖向 1px 发丝线
                 Rectangle {
                     Layout.preferredWidth: 1
                     Layout.fillHeight: true
@@ -762,7 +758,6 @@ Item {
                         }
                     }
 
-                    // 纸面表格容器（微圆角 4px，内部仅用 1px 横发丝线分栏）
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -823,7 +818,7 @@ Item {
                                     }
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
-                                        text: "可从左侧手工添加、随机生成，或直接载入官方 5 人样例验证均留指标。"
+                                        text: "手工添加客户，或加载样例查看谁需要排队。"
                                         color: Theme.inkMuted
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 13
@@ -831,7 +826,7 @@ Item {
                                     StudioButton {
                                         Layout.alignment: Qt.AlignHCenter
                                         Layout.topMargin: 6
-                                        text: "加载官方 5 人固定样例"
+                                        text: "加载 5 人样例"
                                         variant: "primary"
                                         implicitHeight: 36
                                         onClicked: a3Controller.loadSampleCustomers()
@@ -952,7 +947,6 @@ Item {
                 }
             }
 
-            // === 子页 1：营业厅实时模拟（宽松单行控制条 + 发丝指标账本 + 左右分栏主舞台） ===
             ColumnLayout {
                 spacing: 14
 
@@ -977,10 +971,12 @@ Item {
 
                     StudioButton {
                         text: "单步"
+                        enabled: !a3Controller.simFinished
                         implicitHeight: 34
                         leftPadding: 12; rightPadding: 12
                         onClicked: {
                             a3Controller.setBusinessDate(simDateField.text)
+                            // 下一步跳到下一批事件，中间没有到达或办结的分钟直接略过。
                             a3Controller.stepSimulation()
                         }
                     }
@@ -1058,7 +1054,9 @@ Item {
                         implicitHeight: 34
                         enabled: a3Controller.hasSimResult && !a3Controller.simRunning
                         onClicked: {
+                            // 先查原记录数。小于零表示查询失败，等于零可直接写入，大于零需要用户确认。
                             var existing = a3Controller.existingRecordCountForSimDate()
+                            if (existing < 0) return
                             if (existing > 0) {
                                 root.pendingOverwriteCount = existing
                                 overwriteDialog.open()
@@ -1069,7 +1067,6 @@ Item {
                     }
                 }
 
-                // 扁平四列指标账本带（无圆角卡、无竖线彩条，仅 1px 暖灰发丝线分隔）
                 Item {
                     Layout.fillWidth: true
                     implicitHeight: 96
@@ -1126,7 +1123,6 @@ Item {
                     }
                 }
 
-                // 下方主工作区：左侧动态窗口 + 手写链表队列 | 1px 竖发丝线 | 右侧甘特画布
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -1187,7 +1183,6 @@ Item {
                                     clip: true
                                     Behavior on border.color { ColorAnimation { duration: 160 } }
 
-                                    // 仅办理中在顶部显示极细 2px 水平状态线（杜绝左侧竖线彩条）
                                     Rectangle {
                                         anchors.left: parent.left
                                         anchors.right: parent.right
@@ -1238,7 +1233,6 @@ Item {
 
                                         Item { Layout.fillHeight: true }
 
-                                        // 极简平直进度条
                                         Rectangle {
                                             Layout.fillWidth: true
                                             height: 3
@@ -1301,7 +1295,7 @@ Item {
                                     visible: a3Controller.generalQueue.length === 0
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.left: parent.left
-                                    text: "generalHead_ → nullptr（队列为空）"
+                                    text: "暂无一般客户等候"
                                     color: Theme.inkMuted
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
@@ -1379,7 +1373,7 @@ Item {
                                     visible: a3Controller.specialQueue.length === 0
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.left: parent.left
-                                    text: "specialHead_ → nullptr（队列为空）"
+                                    text: "暂无特殊客户等候"
                                     color: Theme.inkMuted
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
@@ -1435,7 +1429,6 @@ Item {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 竖向 1px 发丝分割线
                     Rectangle {
                         Layout.preferredWidth: 1
                         Layout.fillHeight: true
@@ -1452,7 +1445,7 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
                             Text {
-                                text: "客户排队与办理实时甘特时间轴"
+                                text: "已办结客户的排队与办理时间"
                                 color: Theme.inkPrimary
                                 font.family: Theme.serifFamily
                                 font.pixelSize: 16
@@ -1460,7 +1453,7 @@ Item {
                             }
                             Item { Layout.fillWidth: true }
                             Text {
-                                text: "C++ QPainter 矢量绘制"
+                                text: "逗留时间 = 排队 + 办理（分钟）"
                                 color: Theme.inkMuted
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 12
@@ -1527,7 +1520,7 @@ Item {
 
                     StudioField {
                         id: ticketSearchField
-                        placeholderText: "按取号编号查询（如 003）"
+                        placeholderText: "输入号码，如 005"
                         implicitWidth: 196
                         implicitHeight: 34
                         font.pixelSize: 13
@@ -1537,6 +1530,7 @@ Item {
                         text: "查号定位"
                         variant: "primary"
                         implicitHeight: 34
+                        // 查号只定位对应行，右侧时间轴通过同一个票号高亮。
                         onClicked: a3Controller.searchTicket(ticketSearchField.text)
                     }
                 }
@@ -1666,7 +1660,7 @@ Item {
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
                                         horizontalAlignment: Text.AlignHCenter
-                                        text: "完成营业厅模拟后点击「保存结果」，即可通过 SQLite 事务落库并在此查询与统计。"
+                                        text: "在营业厅完成模拟并保存结果，再按营业日查询。"
                                         color: Theme.inkMuted
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 13
@@ -1802,7 +1796,7 @@ Item {
                             }
                             Item { Layout.fillWidth: true }
                             Text {
-                                text: "查号定位后自动联动高亮"
+                                text: "输入号码可突出显示对应客户"
                                 color: Theme.inkMuted
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 12
@@ -1828,7 +1822,6 @@ Item {
                 }
             }
 
-            // === 子页 3：个人账号（定制安全插画左栏 | 1px 竖发丝线 | 右侧编辑风设置表） ===
             ScrollView {
                 clip: true
                 contentWidth: availableWidth
@@ -1871,7 +1864,7 @@ Item {
                             }
 
                             Text {
-                                text: "所有凭据均保存在本地 SQLite 数据库中，每次注册与修改密码都会重新生成独立随机盐。"
+                                text: "账号保存在本机。更改密码后，下次登录请使用新密码。"
                                 color: Theme.inkSecondary
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
@@ -1880,7 +1873,6 @@ Item {
                                 Layout.fillWidth: true
                             }
 
-                            // 极简发丝键值清单
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 Layout.topMargin: 4
@@ -1928,7 +1920,6 @@ Item {
                             }
                         }
 
-                        // 中央 1px 发丝分割线
                         Rectangle {
                             Layout.preferredWidth: 1
                             Layout.fillHeight: true
@@ -1993,14 +1984,14 @@ Item {
                             }
 
                             Text {
-                                text: "验证当前原密码后更新，新密码将使用全新的随机盐重新派生摘要。"
+                                text: "请输入原密码，再输入两次新密码。"
                                 color: Theme.inkMuted
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
                             }
 
-                            Text { text: "当前原密码"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Medium; Layout.topMargin: 4 }
-                            StudioField { id: oldPwdField; placeholderText: "请输入当前原密码"; echoMode: TextInput.Password; Layout.fillWidth: true }
+                            Text { text: "原密码"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Medium; Layout.topMargin: 4 }
+                            StudioField { id: oldPwdField; placeholderText: "请输入原密码"; echoMode: TextInput.Password; Layout.fillWidth: true }
 
                             Text { text: "新密码"; color: Theme.inkSecondary; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.Medium; Layout.topMargin: 2 }
                             StudioField { id: newPwdField; placeholderText: "请输入新密码"; echoMode: TextInput.Password; Layout.fillWidth: true }

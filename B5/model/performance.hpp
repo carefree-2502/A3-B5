@@ -1,3 +1,6 @@
+// 先看 validateAssignment 能证明什么，再看 runPerformanceComparison 如何比较已完成的结果。
+// 实现细节见同目录 performance.cpp。
+
 #pragma once
 
 #include "assignment_result.hpp"

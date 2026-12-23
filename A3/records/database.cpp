@@ -1,3 +1,5 @@
+// 先找到本机可写目录，打开 SQLite 连接并准备记录表。账号模块拿同一条连接建立自己的表。
+
 #include "database.hpp"
 
 #include <QDir>

@@ -1,3 +1,5 @@
+// prepare 摆好窗口、插入到达事件。每次 step 处理一个事件时刻。result 取出本轮记录。
+
 #include "bank_simulation.hpp"
 
 #include <algorithm>
@@ -56,6 +58,7 @@ std::string customerPrefix(std::size_t index, const Customer& customer) {
 
 } // namespace
 
+// 即使绕过录入页直接调用核心也要检查。到达只能在开门后 0 到 719 分钟，办结可以超过 720。
 bool validateSimulationRequest(const SimulationRequest& request, std::string& error) {
     if (!isValidBusinessDate(request.businessDate)) {
         error = "营业日必须是 YYYY-MM-DD 格式，例如 2026-12-01。";
@@ -102,6 +105,7 @@ bool validateSimulationRequest(const SimulationRequest& request, std::string& er
     return true;
 }
 
+// 重新模拟时要一起清除旧事件、排队客户和窗口占用，否则同一个人可能在下一轮又被叫到。
 void BankSimulation::resetState() {
     events_.clear();
     queue_.clear();
@@ -115,6 +119,7 @@ void BankSimulation::resetState() {
     finished_ = false;
 }
 
+// 这一步只把已知的到达时刻排好。客户什么时候办完，要等叫到号、确定开始时间后才知道。
 bool BankSimulation::prepare(const SimulationRequest& request, std::string& error) {
     resetState();
     if (!validateSimulationRequest(request, error)) {
@@ -170,6 +175,7 @@ bool BankSimulation::step(std::string& error) {
         return false;
     }
 
+    // 模拟钟跳到下一件事。比如 08:06 之后如果最早是 08:10，就无需让算法空跑三分钟。
     const std::optional<int> nextMinute = events_.earliestMinute();
     if (!nextMinute.has_value()) {
         finished_ = true;
@@ -185,6 +191,7 @@ bool BankSimulation::step(std::string& error) {
         if (!event.has_value()) {
             break;
         }
+        // 同一分钟可能有多个窗口空出。先把这一分钟的输入都处理完，才能让特殊窗口看到刚来的特殊客户。
         if (event->type == EventType::Completion) {
             processCompletion(*event);
         } else {
@@ -192,6 +199,7 @@ bool BankSimulation::step(std::string& error) {
         }
     }
 
+    // 只在循环外统一叫号。若每办结一个人就叫一次，特殊窗口可能提前接走一般客户。
     assignIdleWindows(minute);
     currentMinute_ = minute;
 
@@ -209,6 +217,7 @@ bool BankSimulation::step(std::string& error) {
     return true;
 }
 
+// 窗口编号给人看，从 1 开始。数组下标从 0 开始。按窗口找回开始时刻，拼出一条完整记录。
 void BankSimulation::processCompletion(const Event& event) {
     const std::size_t index = static_cast<std::size_t>(event.windowNumber - 1);
     if (index >= windows_.size()) {
@@ -247,11 +256,13 @@ void BankSimulation::assignIdleWindows(int minute) {
             continue;
         }
 
+        // 只把窗口类型交给队列。谁优先、能不能跨队都在 callNext 里判断，这里不再维护第二套规则。
         const std::optional<Customer> called = queue_.callNext(window.type);
         if (!called.has_value()) {
             continue; // 没有合适的客户时窗口保持空闲，也不消耗号码。
         }
 
+        // 固定时长让测试每次都能算出同一结果。没指定才抽取，而且上限取决于业务类别，不取决于窗口。
         int serviceMinutes = 0;
         if (called->fixedServiceMinutes.has_value()) {
             serviceMinutes = *called->fixedServiceMinutes;
@@ -261,6 +272,7 @@ void BankSimulation::assignIdleWindows(int minute) {
 
         window.currentCustomer = *called;
         windowStartMinutes_[index] = minute;
+        // 005 在第 10 分钟到达、第 16 分钟叫到，办 8 分钟。办结事件是 16 + 8，不能用 10 + 8。
         events_.insertCompletion(minute + serviceMinutes, *called, window.number);
     }
 }
@@ -288,6 +300,7 @@ SimulationResult BankSimulation::result() const {
     return result;
 }
 
+// 不需要动画时连续调用同一个 step。可以把这条路径的输出与界面手动单步的结果逐条核对。
 bool runBankSimulation(const SimulationRequest& request, SimulationResult& result,
                        std::string& error) {
     BankSimulation simulation;

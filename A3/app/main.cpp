@@ -1,4 +1,4 @@
-// A3 银行业务模拟程序入口：初始化数据库、登录流程与业务主窗口。
+// 独立银行程序从这里启动。先准备应用和数据库，再把登录成功后的页面接起来。
 
 #include "../account/account_flow.hpp"
 #include "../records/database.hpp"

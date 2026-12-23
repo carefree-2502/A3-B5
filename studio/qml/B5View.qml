@@ -1,3 +1,6 @@
+// 求解使用当前矩阵，回放读取上一次搜索的事件，对比会另外运行四种算法。三个页签的数字含义不同。
+// 看矩阵高亮时固定任务列，再找该任务对应的人员行。费用相等也不能只按数字判断是否入选。
+
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
@@ -123,6 +126,7 @@ Item {
                             "Best-First 分支限界（A*）"
                         ]
                         currentIndex: b5Controller.solveMode
+                        // 选项下标与 SolveMode 顺序相同。换策略后先清除旧树，再等待新的求解。
                         onActivated: b5Controller.setSolveMode(currentIndex)
                     }
 
@@ -159,7 +163,6 @@ Item {
             Layout.fillHeight: true
             currentIndex: root.currentSubTab
 
-            // === 子页 0：矩阵与求解（左费用矩阵编排 | 1px 竖发丝线 | 右最优分配方案账本） ===
             RowLayout {
                 spacing: 0
 
@@ -186,7 +189,7 @@ Item {
                                 font.bold: true
                             }
                             Text {
-                                text: "一维 std::vector<int> 行主序存储 · 支持最优分配格自动高亮"
+                                text: "每行一人，每列一项任务"
                                 color: Theme.inkMuted
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 12
@@ -255,7 +258,6 @@ Item {
                         Item { Layout.fillWidth: true }
                     }
 
-                    // 纸面矩阵编辑画布（利落 4px 微圆角底板 + 清晰行列标尺 + 最优解陶红联动框 + 底部存储注记）
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -373,7 +375,7 @@ Item {
 
                                     Rectangle { width: 8; height: 8; radius: 2; color: Theme.accentSoft; border.width: 1; border.color: Theme.accent }
                                     Text {
-                                        text: "陶红高亮格表示当前最优任务指派 · 点击任意数字可直接编辑并自动同步清除旧结果"
+                                        text: "高亮格表示分配结果。修改费用后需要重新求解。"
                                         color: Theme.inkMuted
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
@@ -396,14 +398,12 @@ Item {
                     }
                 }
 
-                // 中央 1px 竖向发丝分割线
                 Rectangle {
                     Layout.preferredWidth: 1
                     Layout.fillHeight: true
                     color: Theme.border
                 }
 
-                // 右侧：清爽编辑风求解结果栏（告别深黑大盒、竖线彩条与圆角费用标签）
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 100
@@ -411,7 +411,6 @@ Item {
                     Layout.leftMargin: 28
                     spacing: 14
 
-                    // 主视觉数值区（纯衬线排版主角，无沉重黑盒）
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 12
@@ -430,7 +429,7 @@ Item {
                                 }
                                 Text {
                                     visible: b5Controller.resultOptimal
-                                    text: "✓ 已验证全局最优"
+                                    text: "已求得最优方案"
                                     color: Theme.emerald
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
@@ -460,7 +459,6 @@ Item {
                         }
                     }
 
-                    // 扁平三列节点指标行（发丝线分隔，零竖线彩条、零圆角卡片）
                     Item {
                         Layout.fillWidth: true
                         implicitHeight: 72
@@ -526,7 +524,6 @@ Item {
                         }
                     }
 
-                    // 极简横线明细清单（零圆角行卡片、零圆角费用徽章）
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -678,6 +675,14 @@ Item {
                         onClicked: b5Controller.resetReplay()
                     }
 
+                    StudioButton {
+                        text: "下一处剪枝"
+                        visible: b5Controller.hasRecordedPrune
+                        implicitHeight: 34
+                        // 只在已经记录的动作里找。当前在末尾时从头找第一处，不需要重新求解。
+                        onClicked: b5Controller.seekNextPrune()
+                    }
+
                     Slider {
                         id: replaySlider
                         Layout.fillWidth: true
@@ -686,6 +691,7 @@ Item {
                         stepSize: 1
                         enabled: b5Controller.replayTotalSteps > 0
                         value: b5Controller.replayStep
+                        // 用手动拖动信号通知控制器，避免程序更新进度条又反过来触发跳转。
                         onMoved: b5Controller.seekReplay(Math.round(value))
 
                         HoverHandler {
@@ -751,7 +757,6 @@ Item {
                     }
                 }
 
-                // 紧凑五列发丝指标带（68px 高度，无竖线彩条、无圆角盒）
                 Item {
                     Layout.fillWidth: true
                     implicitHeight: 68
@@ -765,7 +770,7 @@ Item {
 
                         KpiCard { Layout.fillWidth: true; Layout.fillHeight: true; valuePixelSize: 19; label: "当前路径费用 g"; value: b5Controller.replayCurrentCostText }
                         Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 36; color: Theme.border }
-                        KpiCard { Layout.fillWidth: true; Layout.fillHeight: true; valuePixelSize: 19; label: "当前已知最优"; value: b5Controller.replayBestCostText; showDot: true; dotColor: Theme.amber }
+                        KpiCard { Layout.fillWidth: true; Layout.fillHeight: true; valuePixelSize: 19; label: "当前最好费用"; value: b5Controller.replayBestCostText; showDot: true; dotColor: Theme.amber }
                         Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 36; color: Theme.border }
                         KpiCard { Layout.fillWidth: true; Layout.fillHeight: true; valuePixelSize: 19; label: "已访问节点"; value: String(b5Controller.replayExpanded); showDot: true; dotColor: Theme.emerald }
                         Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 36; color: Theme.border }
@@ -798,7 +803,6 @@ Item {
                             controller: b5Controller
                         }
 
-                        // 空态编辑插画引导（与插画底色一致 #F7F6F1，实现无边界纸面融合）
                         Rectangle {
                             visible: b5Controller.replayTotalSteps === 0
                             anchors.fill: parent
@@ -831,7 +835,7 @@ Item {
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: "运行求解后，将在此绘制可滚轮缩放、拖拽平移的分支限界树，并实时标注剪枝公式与最优路径。"
+                                    text: "先求解，再逐步查看选人和剪枝。滚轮缩放，拖动平移，双击恢复全图。"
                                     color: Theme.inkSecondary
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 13
@@ -852,7 +856,6 @@ Item {
                             }
                         }
 
-                        // 右上角极简连体缩放工具条（替代三枚分散圆角按钮）
                         Rectangle {
                             visible: b5Controller.replayTotalSteps > 0
                             anchors.top: parent.top
@@ -920,7 +923,6 @@ Item {
                         }
                     }
 
-                    // 右侧：可解释搜索事件流（清爽编辑列表，无彩色圆角盒堆叠）
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 100
@@ -929,14 +931,13 @@ Item {
                         spacing: 10
 
                         Text {
-                            text: "搜索事件流"
+                            text: "当前步骤与搜索记录"
                             color: Theme.inkPrimary
                             font.family: Theme.serifFamily
                             font.pixelSize: 16
                             font.bold: true
                         }
 
-                        // 当前步摘要：平直暖纸底 + 顶部 2px 水平陶红线（零左侧竖彩条、零胶囊盒）
                         Rectangle {
                             Layout.fillWidth: true
                             implicitHeight: curEvText.implicitHeight + 18
@@ -961,7 +962,7 @@ Item {
                                 text: b5Controller.replaySummaryText
                                 color: Theme.inkPrimary
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 12
+                                font.pixelSize: 14
                                 font.weight: Font.Medium
                                 lineHeight: 1.45
                                 wrapMode: Text.WordWrap
@@ -1088,10 +1089,9 @@ Item {
                     }
                 }
 
-                // 校验摘要行（纯语义文字，零圆角背景条）
                 Text {
                     visible: b5Controller.benchmarkSummary.length > 0
-                    text: "✓  " + b5Controller.benchmarkSummary
+                    text: b5Controller.benchmarkSummary
                     color: Theme.emerald
                     font.family: Theme.fontFamily
                     font.pixelSize: 13
@@ -1116,7 +1116,6 @@ Item {
                         controller: b5Controller
                     }
 
-                    // 空态编辑插画引导（底色与插画原生纸色 #F7F6F1 融为一体，零色块边界）
                     Rectangle {
                         visible: !root.hasBenchmarkData
                         anchors.fill: parent
@@ -1141,14 +1140,14 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: 8
                                 Text {
-                                    text: "同场对比四种搜索策略"
+                                    text: "比较四种搜索策略"
                                     color: Theme.inkPrimary
                                     font.family: Theme.serifFamily
                                     font.pixelSize: 18
                                     font.bold: true
                                 }
                                 Text {
-                                    text: "在同一费用矩阵上依次执行朴素 DFS、上界剪枝、动态列最小分支限界与 Best-First A*，统计节点规模与中位数耗时并自动交叉验算最优值。"
+                                    text: "用同一张矩阵分别求解，核对人员分配和费用。计时关闭事件记录，重复运行后取中位数。"
                                     color: Theme.inkSecondary
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 13
@@ -1169,7 +1168,6 @@ Item {
                     }
                 }
 
-                // 下半部：经典学术三线性能对比表（顶粗炭黑线 + 中发丝线 + 底粗炭黑线，零圆角行条）
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0

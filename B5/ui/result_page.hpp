@@ -1,3 +1,6 @@
+// 完整方案按任务列出单项费用，剩余人员单独列出。如果求解取消或输入被改动，就不能继续显示旧答案。
+// 相关接口：ResultPage、setCompletedResult、setCancelled。
+
 #pragma once
 
 #include "model/assignment_result.hpp"

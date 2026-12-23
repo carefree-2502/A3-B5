@@ -1,3 +1,6 @@
+// 左边按生成数量画总长度，右边比较中位耗时。对数刻度用来同时看清差异很大的数，原始值见表格。
+// 相关接口：B5ChartCanvas、controller、setController。
+
 #pragma once
 
 #include "b5_controller.hpp"

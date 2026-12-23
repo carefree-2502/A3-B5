@@ -1,3 +1,5 @@
+// 账号表保存用户名、显示名和密码校验所需的数据。注册时生成盐，登录时取回原来的盐重新计算。
+
 #include "account_store.hpp"
 
 #include <QPasswordDigestor>
@@ -16,6 +18,7 @@ const auto algorithm = QStringLiteral("pbkdf2-hmac-sha256");
 const auto invalidLogin = QStringLiteral("用户名或密码错误");
 const auto storageError = QStringLiteral("账号数据库操作失败");
 
+// 盐随账号记录保存，登录时要能再次取出。即便两个人密码相同，也各自使用独立的盐。
 QByteArray newSalt() {
     quint32 words[saltSize / sizeof(quint32)];
     QRandomGenerator::system()->fillRange(words);
@@ -56,6 +59,7 @@ struct VerifiedAccount {
     QByteArray digest;
 };
 
+// 先按用户名找到原记录。查不到和密码错误都返回同一登录提示。
 bool verifyAccount(const QSqlDatabase& database, const QString& username, const QString& password,
                    VerifiedAccount& account, QString& error) {
     if (!database.isOpen()) {
@@ -80,6 +84,7 @@ bool verifyAccount(const QSqlDatabase& database, const QString& username, const 
         return false;
     }
     const auto displayName = query.value(0).toString();
+    // 注册时把盐和派生结果一起存入。校验时要复用原参数，否则同一个密码也会算出不同的值。
     const auto salt = query.value(3).toByteArray();
     const auto digest = query.value(4).toByteArray();
     if (query.value(1).toString() != algorithm || query.value(2).toInt() != iterations ||
@@ -88,6 +93,7 @@ bool verifyAccount(const QSqlDatabase& database, const QString& username, const 
         return false;
     }
     query.finish();
+    // 只比较这次算出的结果与原记录，无须也不能从保存的派生值还原明文。
     if (!matchesDigest(derivePassword(password, salt), digest)) {
         error = invalidLogin;
         return false;
@@ -122,6 +128,7 @@ bool AccountStore::initialize(QString& error) {
     return true;
 }
 
+// 注册时确认两次密码一致，再由数据库的唯一性约束兜住重复用户名。
 bool AccountStore::registerAccount(const QString& username, const QString& password,
                                    const QString& confirmation, QString& error) {
     if (!database_.isOpen()) {
@@ -197,6 +204,7 @@ bool AccountStore::updateDisplayName(AccountProfile& profile, const QString& dis
     return true;
 }
 
+// 先验证旧密码，再生成新盐和新派生值。更新条件还要匹配原记录，防止覆盖另一处刚做的修改。
 bool AccountStore::changePassword(const QString& username, const QString& currentPassword,
                                   const QString& newPassword, const QString& confirmation,
                                   QString& error) {

@@ -1,3 +1,5 @@
+// 同一组输入比较四种策略。人为制造非法分配、超时和取消，检查它们不会被当作有效成绩。
+
 // 成员 3 性能对比核心自测：不依赖 Qt，验证方案合法性校验、四种策略统计与超时/取消标记。
 #include "model/assignment_result.hpp"
 #include "model/cost_matrix.hpp"
@@ -93,7 +95,7 @@ void testComparisonBasics() {
         return;
     }
 
-    // 节点统计与求解器官方样例口径一致：naive 41；prune 13/14/27；bnb 9/8/17；astar 出队 4、生成 10。
+    // 节点统计与求解器固定样例口径一致：naive 41；prune 13/14/27；bnb 9/8/17；astar 出队 4、生成 10。
     CHECK(naive->status == b5::PerformanceStatus::Completed);
     CHECK(naive->result.expandedNodes == 41 && naive->result.prunedBranches == 0 &&
           naive->result.generatedNodes == 41);

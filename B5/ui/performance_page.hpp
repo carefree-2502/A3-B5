@@ -1,3 +1,6 @@
+// 在这里选择重复次数和超时上限。留意每一种策略完成后怎样增加一行，以及中途取消时哪些数据有效。
+// 相关接口：PerformancePage、startComparison、requestCancel。
+
 #pragma once
 
 #include "model/performance.hpp"

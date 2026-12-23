@@ -1,3 +1,5 @@
+// 看 testTransactionRollbackOnInsertFailure。让写入进行到一半才失败，随后读回旧数据核对回滚。
+
 // 成员 4 数据库模块自测：验证 SQLite 建表、事务覆盖/回滚、查询与更正。
 
 #include "../records/customer_records.hpp"

@@ -1,3 +1,5 @@
+// 录入页收集姓名、到达分钟、业务类别和可选时长。通过校验后才交给模拟页。
+
 #include "customer_input_page.hpp"
 #include "member1_style.hpp"
 

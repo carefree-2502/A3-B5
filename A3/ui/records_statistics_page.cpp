@@ -1,3 +1,5 @@
+// 选择日期决定查哪一天，号码决定查哪一行。保存和更正之后都需要重新读记录并更新统计。
+
 #include "records_statistics_page.hpp"
 
 #include "../records/customer_records.hpp"
@@ -224,6 +226,7 @@ void RecordsStatisticsPage::refreshDates(const QString& preferredDate) {
     loadSelectedDate();
 }
 
+// 先确定营业日，再取这一天的整批记录。只查询某张票时也不能用一行结果替换全天统计。
 void RecordsStatisticsPage::loadSelectedDate() {
     clearEditor();
     recordsTable_->clearSelection();
@@ -355,6 +358,7 @@ void RecordsStatisticsPage::clearEditor() {
     saveCorrectionButton_->setEnabled(false);
 }
 
+// 保留原来的日期和号码，读取可修改字段。提交失败时不能把表格改成数据库中不存在的值。
 void RecordsStatisticsPage::saveCorrection() {
     if (editingTicketNumber_ <= 0 || editingBusinessDate_.empty()) {
         showMemberMessage(this, QMessageBox::Information, QStringLiteral("提示"),
@@ -384,6 +388,7 @@ void RecordsStatisticsPage::saveCorrection() {
         QStringLiteral("编号 %1 更正成功，统计已刷新").arg(formatTicket(savedTicket)));
 }
 
+// 用户取消覆盖就不进入写事务。真正写入仍经过 records 模块，与工作台共用失败回滚逻辑。
 bool RecordsStatisticsPage::saveSimulationResults(const std::string& businessDate,
                                                   const std::vector<ServiceRecord>& records) {
     QString err;

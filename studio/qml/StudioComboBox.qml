@@ -1,3 +1,5 @@
+// 下拉框显示文字，业务层收到的是选项编号。改变选项顺序时要一起核对对应的枚举值。
+
 import QtQuick
 import QtQuick.Controls.Basic
 

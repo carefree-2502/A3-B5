@@ -1,3 +1,5 @@
+// 这个面板消费已经记录的搜索动作。往前播放一个动作，后退则按较短的前缀重建状态。
+
 #include "search_panel.hpp"
 
 #include "page_style.hpp"
@@ -251,6 +253,7 @@ void SearchPanel::setStatistics(const AssignmentResult& result) {
     status_->setText(message);
 }
 
+// 一次替换整段事件记录。视图中的位置、费用和路径都应回到这一段自己的起点。
 void SearchPanel::setEvents(const std::vector<SearchEvent>& events, bool truncated) {
     events_ = events;
     eventsTruncated_ = truncated;
@@ -321,6 +324,7 @@ void SearchPanel::stepForward() {
     rebuildTo(stepCount_ + 1);
 }
 
+// 回退时按事件前缀重新应用状态，省去为每一种动作单独设计逆操作。
 void SearchPanel::rebuildTo(std::size_t stepCount) {
     stepCount_ = std::min(stepCount, events_.size());
     path_.clear();
@@ -341,6 +345,7 @@ void SearchPanel::rebuildTo(std::size_t stepCount) {
     updatePlaybackButtons();
 }
 
+// 按事件携带的状态更新当前路径，尤其留意剪枝和回溯后的显示。节点总数不能根据日志行数推算。
 void SearchPanel::applyEventToState(const SearchEvent& event) {
     path_ = event.path;
     maxDepth_ = std::max(maxDepth_, event.path.size());

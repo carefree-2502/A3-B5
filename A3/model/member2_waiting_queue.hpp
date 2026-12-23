@@ -1,3 +1,6 @@
+// 跟着 001 一般、002 特殊、003 一般走一遍。依次开一般窗、特殊窗、特殊窗，叫到 001、002、003。
+// 实现细节见同目录 member2_waiting_queue.cpp。
+
 #pragma once
 
 #include "customer.hpp"

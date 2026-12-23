@@ -1,3 +1,5 @@
+// 左边按生成数量画总长度，右边比较中位耗时。对数刻度用来同时看清差异很大的数，原始值见表格。
+
 #include "b5_chart_canvas.hpp"
 
 #include "solver/assignment_solver.hpp"
@@ -64,7 +66,6 @@ void B5ChartCanvas::paint(QPainter* painter) {
     const QRectF rightPanel(leftPanel.right() + centerGap, outerPadY, halfW,
                             bounds.height() - outerPadY * 2.0);
 
-    // 仅以一条极简发丝竖线分割左右两栏图表，拒绝盒中套圆角盒。
     const qreal splitX = leftPanel.right() + centerGap * 0.5;
     painter->setPen(QPen(QColor(QStringLiteral("#E6E2D8")), 1.0));
     painter->drawLine(QPointF(splitX, outerPadY), QPointF(splitX, bounds.height() - outerPadY));
@@ -108,6 +109,7 @@ void B5ChartCanvas::paint(QPainter* painter) {
         }
     }
 
+    // 切到对数视图只是换了从数值到像素的映射。零值单独返回，不能让没耗时的项目画出一段假柱。
     auto scaledRatio = [&](double value, double maxVal) -> double {
         if (value <= 0.0 || maxVal <= 0.0) {
             return 0.0;
@@ -143,8 +145,8 @@ void B5ChartCanvas::paint(QPainter* painter) {
     };
 
     drawHeader(leftPanel, QStringLiteral("状态空间树规模"),
-               logScale_ ? QStringLiteral("对数坐标 · 展开 + 剪枝")
-                         : QStringLiteral("线性坐标 · 展开 + 剪枝"));
+               logScale_ ? QStringLiteral("对数坐标 · 展开 / 剪枝 / 待扩展")
+                         : QStringLiteral("线性坐标 · 展开 / 剪枝 / 待扩展"));
     drawHeader(rightPanel, QStringLiteral("中位数求解耗时 (ms)"),
                logScale_ ? QStringLiteral("对数坐标 · 越短越快")
                          : QStringLiteral("线性坐标 · 越短越快"));
@@ -180,10 +182,12 @@ void B5ChartCanvas::paint(QPainter* painter) {
                                         ? static_cast<double>(row.result.expandedNodes) /
                                               static_cast<double>(row.result.generatedNodes)
                                         : 1.0;
-            const qreal expW = std::max(4.0, totalW * expShare);
+            const qreal expW = totalW * expShare;
 
-            // 总生成底条（浅红表示剪枝掉的分支）+ 展开节点主色条
-            painter->setBrush(QColor(QStringLiteral("#EDC6C3")));
+            // A* 弹出目标时，堆里的节点尚未展开，也没有被剪掉。用灰色单独表示。
+            const bool bestFirst = row.mode == b5::SolveMode::BestFirstAStar;
+            painter->setBrush(QColor(bestFirst ? QStringLiteral("#CACFD6")
+                                               : QStringLiteral("#EDC6C3")));
             painter->drawRoundedRect(QRectF(lBarX, barTop, totalW, barH), 2.0, 2.0);
             painter->setBrush(color);
             painter->drawRoundedRect(QRectF(lBarX, barTop, expW, barH), 2.0, 2.0);
@@ -192,9 +196,11 @@ void B5ChartCanvas::paint(QPainter* painter) {
             painter->setPen(QColor(QStringLiteral("#57544C")));
             painter->drawText(QRectF(lBarX + lBarMaxW + 10.0, barTop - 2.0, valW, barH + 4.0),
                               Qt::AlignVCenter | Qt::AlignRight,
-                              QStringLiteral("%1 / 剪%2")
+                              QStringLiteral("%1 / %2 / %3")
                                   .arg(row.result.expandedNodes)
-                                  .arg(row.result.prunedBranches));
+                                  .arg(row.result.prunedBranches)
+                                  .arg(row.result.generatedNodes - row.result.expandedNodes -
+                                       row.result.prunedBranches));
         } else {
             painter->setFont(valueFont);
             painter->setPen(QColor(QStringLiteral("#C04238")));

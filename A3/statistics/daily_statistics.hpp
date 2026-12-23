@@ -1,3 +1,6 @@
+// 样例 005 等 6 分钟再办 8 分钟，所以他对特殊业务的逗留总数贡献 14 分钟。
+// 实现细节见同目录 daily_statistics.cpp。
+
 #pragma once
 
 #include "../model/record.hpp"

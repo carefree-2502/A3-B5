@@ -1,3 +1,5 @@
+// 手工添加、读文件、随机生成，最终都要得到一批能送进模拟器的 Customer。
+
 #include "customer_input.hpp"
 
 #include "../model/window.hpp"
@@ -19,6 +21,7 @@ std::string_view trim(std::string_view value) {
     return value.substr(first, value.find_last_not_of(" \t\r\n") - first + 1);
 }
 
+// 既检查转换结果也检查是否读到结尾，避免把输入里的 3abc 当成 3。
 bool parseInt(std::string_view field, int& value) {
     field = trim(field);
     if (field.empty()) {
@@ -30,6 +33,7 @@ bool parseInt(std::string_view field, int& value) {
 }
 
 // 每行一位客户，允许引号内包含逗号，两个连续引号表示一个引号。
+// 带引号的姓名可以包含逗号，两个连续双引号表示字段里真正的引号，不能简单按逗号切开。
 bool splitCsvLine(std::string_view line, std::vector<std::string>& fields) {
     fields.clear();
     while (true) {
@@ -70,6 +74,7 @@ bool splitCsvLine(std::string_view line, std::vector<std::string>& fields) {
 
 } // namespace
 
+// 08:00 对应 0，19:59 对应 719。没有填写办理时长与填了 0 是两回事，0 分钟不合法。
 bool validateCustomer(const Customer& customer, std::string& error) {
     if (trim(customer.name).empty()) {
         error = "姓名（name）不能为空";
@@ -92,6 +97,7 @@ bool validateCustomer(const Customer& customer, std::string& error) {
     return error.empty();
 }
 
+// 读入时允许带或不带固定时长列。先核表头，再按列数和类型逐行检查。
 bool importCustomersCsv(std::istream& input, std::vector<Customer>& customers, std::string& error) {
     std::string line;
     std::vector<std::string> fields;
@@ -150,11 +156,13 @@ bool importCustomersCsv(std::istream& input, std::vector<Customer>& customers, s
         error = "读取 CSV 时发生错误";
         return false;
     }
+    // 整批通过才在这里替换原名单。前面任何一次返回 false，都不应该让原来的数据少一行。
     customers = std::move(imported);
     error.clear();
     return true;
 }
 
+// 随机生成也经过同一套客户校验，让程序生成的数据与手工输入遵守相同规则。
 bool generateCustomers(int count, std::vector<Customer>& customers, std::string& error) {
     if (count < 1) {
         error = "生成客户数至少为 1";

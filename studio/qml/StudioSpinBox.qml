@@ -1,3 +1,5 @@
+// 数值范围由使用它的页面提供。窗口个数和办理分钟都用这个控件，但上下限不同。
+
 import QtQuick
 import QtQuick.Controls.Basic
 

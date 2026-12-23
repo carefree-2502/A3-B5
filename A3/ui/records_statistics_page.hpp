@@ -1,3 +1,6 @@
+// 选择日期决定查哪一天，号码决定查哪一行。保存和更正之后都需要重新读记录并更新统计。
+// 相关接口：RecordsStatisticsPage、refreshDates、saveSimulationResults。
+
 #pragma once
 
 #include "../model/record.hpp"

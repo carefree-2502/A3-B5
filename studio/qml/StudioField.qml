@@ -1,3 +1,5 @@
+// 输入框只负责收集和显示文本。是否允许空值、时间是否合法，仍由各自的业务入口检查。
+
 import QtQuick
 import QtQuick.Controls.Basic
 

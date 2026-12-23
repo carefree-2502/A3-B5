@@ -1,3 +1,5 @@
+// 表格是一份可编辑草稿。开始计算前读出独立矩阵并检查维度与费用，计算期间锁住编辑入口。
+
 #include "cost_input_page.hpp"
 
 #include "input/cost_input.hpp"
@@ -204,6 +206,7 @@ void CostInputPage::applyDimensions() {
     emit matrixChanged();
 }
 
+// 界面上的单元格可能还没填完。先读取和校验整张表，再把独立的一份矩阵交给后台。
 std::optional<CostMatrix> CostInputPage::matrixSnapshot(QString& errorMessage) {
     errorMessage.clear();
     const int people = people_->value();
@@ -266,6 +269,7 @@ void CostInputPage::setSamplePath(const QString& path) {
     samplePath_ = path;
 }
 
+// 计算期间要锁住所有能换掉矩阵的入口，包括改尺寸、导入和重新生成。
 void CostInputPage::setEditingLocked(bool locked) {
     setEnabled(!locked);
 }

@@ -1,3 +1,5 @@
+// 这条链表回答下一件事何时发生。队列回答下一位叫谁，两者分别按时间和排队顺序组织。
+
 #include "event_list.hpp"
 
 #include <utility>
@@ -49,6 +51,7 @@ void EventList::insertCompletion(int minute, const Customer& customer, int windo
 }
 
 void EventList::insert(Event event) {
+    // 比较时先看分钟，再看类型。相同分钟、相同类型不算更早，这样同到的客户按原名单取号。
     auto* node = new Node{std::move(event), nullptr};
 
     // 常见情况是新事件不早于链表尾部，直接追加可避免每次都从头扫描。
@@ -62,11 +65,14 @@ void EventList::insert(Event event) {
 
     Node* previous = nullptr;
     Node* current = head_;
+    // 循环结束时，previous 在新节点前面，current 是第一个严格更晚的节点。
+    // 如果改成见到相等就停，新到的人会插到老客户前面，顺序会被颠倒。
     while (current != nullptr && !comesBefore(node->data, current->data)) {
         previous = current;
         current = current->next;
     }
 
+    // 先接后半条链，再从前面接入新节点。表头插入时没有前驱，只能直接改 head_。
     node->next = current;
     if (previous == nullptr) {
         head_ = node;
@@ -79,6 +85,7 @@ void EventList::insert(Event event) {
     ++size_;
 }
 
+// 链表平时就按时刻排好，所以取最早事件只摘表头。代价留在插入阶段，乱序插入可能扫描整条链。
 std::optional<Event> EventList::takeEarliest() {
     if (head_ == nullptr) {
         return std::nullopt;

@@ -1,3 +1,6 @@
+// 跨天允许再次出现 001，因此仅凭取号编号无法唯一确定一条记录。
+// 实现细节见同目录 database.cpp。
+
 #pragma once
 
 #include <QSqlDatabase>

@@ -1,6 +1,4 @@
-// A3-B5 统一双模块 Qt Quick 工作台入口：
-// 全部核心数据结构、算法求解、SQLite 事务与矢量画布均由 C++17 实现，
-// QML 层仅负责声明式排版与 GPU 加速过渡动效。
+// 程序先建立三个控制器，再把对象名交给 QML。查按钮行为时，从 onClicked 里的对象名找回对应 C++ 类。
 
 #include "a3_controller.hpp"
 #include "a3_gantt_canvas.hpp"
@@ -23,7 +21,6 @@ int main(int argc, char* argv[]) {
     QGuiApplication::setOrganizationName(QStringLiteral("A3Bank"));
     QGuiApplication::setApplicationName(QStringLiteral("A3BankSimulation"));
 
-    // 统一使用跨平台 Basic 控件基线并叠加自有暖纸编辑视觉令牌，确保 Windows / Linux 一致呈现。
     QQuickStyle::setStyle(QStringLiteral("Basic"));
 
     qmlRegisterType<studio::A3GanttCanvas>("Studio.Canvas", 1, 0, "A3GanttCanvas");

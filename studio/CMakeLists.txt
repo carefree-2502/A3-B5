@@ -21,7 +21,7 @@ target_compile_options(studio_compile_options INTERFACE
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>
 )
 
-# 直接复用 A3 现有纯 C++17 核心与数据库/账号层源码，绝不复制粘贴实现。
+# 直接复用 A3 现有纯 C++17 核心与数据库/账号层源码。
 add_library(studio_a3_backend STATIC
     "${STUDIO_REPO_ROOT}/A3/input/customer_input.cpp"
     "${STUDIO_REPO_ROOT}/A3/model/member2_waiting_queue.cpp"
@@ -52,6 +52,7 @@ target_link_libraries(studio_b5_backend PUBLIC studio_compile_options)
 
 # 工作台 C++ 控制器与 QPainter 矢量画布库
 add_library(studio_controllers STATIC
+    src/input_path.hpp
     src/a3_controller.hpp
     src/a3_controller.cpp
     src/a3_gantt_canvas.hpp
@@ -114,7 +115,7 @@ target_link_libraries(studio_qml_module PUBLIC studio_controllers)
 qt_add_executable(a3_b5_studio src/main.cpp)
 target_link_libraries(a3_b5_studio PRIVATE studio_qml_module studio_qml_moduleplugin)
 
-# 构建时同步复制 A3 与 B5 的官方样例数据到运行目录旁
+# 构建时同步复制 A3 与 B5 的固定样例数据到运行目录旁
 add_custom_command(TARGET a3_b5_studio POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:a3_b5_studio>/data"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different

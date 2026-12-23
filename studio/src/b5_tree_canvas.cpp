@@ -1,3 +1,5 @@
+// 树由事件中的人员前缀重建。例如 [2,1] 的父节点是 [2]，两次经过同一前缀只画一个点。
+
 #include "b5_tree_canvas.hpp"
 
 #include <QCursor>
@@ -85,6 +87,7 @@ void B5TreeCanvas::geometryChange(const QRectF& newGeometry, const QRectF& oldGe
     }
 }
 
+// 滚轮缩放前记住鼠标落点。同步修正平移量，才能使指针下的节点尽量留在原地。
 void B5TreeCanvas::wheelEvent(QWheelEvent* event) {
     const double factor = event->angleDelta().y() > 0 ? 1.15 : (1.0 / 1.15);
     const double nextZoom = std::clamp(zoom_ * factor, 0.25, 3.0);
@@ -155,11 +158,13 @@ void B5TreeCanvas::rebuildTree() {
     nodes_.push_back(root);
     pathToId[{}] = 0;
 
+    // 同一条分配路径会收到选择、进入、回溯等多次通知。先查路径表，已经画过的节点只更新状态。
     auto ensureNode = [&](const std::vector<std::size_t>& path) -> int {
         const auto it = pathToId.find(path);
         if (it != pathToId.end()) {
             return it->second;
         }
+        // 画布只显示有限数量的节点。到达上限后仍可查看总统计，这个限制不参与任何剪枝判定。
         if (nodes_.size() >= kMaxVisualTreeNodes) {
             truncatedDisplay_ = true;
             return -1;
@@ -202,7 +207,10 @@ void B5TreeCanvas::rebuildTree() {
             continue;
         }
         TreeNode& node = nodes_[static_cast<std::size_t>(id)];
-        node.cost = ev.currentCost;
+        // 回溯事件记录的是退回父节点后的费用，不能把它写到刚离开的子节点上。
+        if (ev.kind != b5::SearchEventKind::Backtrack) {
+            node.cost = ev.currentCost;
+        }
         if (ev.lowerBound > 0) {
             node.lowerBound = ev.lowerBound;
         }
@@ -242,6 +250,7 @@ void B5TreeCanvas::rebuildTree() {
     assignPositions(0, 0.0, 108.0, 106.0);
 }
 
+// 叶子占一格，父节点占所有孩子宽度之和。这样相邻子树不会抢同一个横坐标。
 double B5TreeCanvas::computeSubtreeWidth(int nodeId) {
     TreeNode& node = nodes_[static_cast<std::size_t>(nodeId)];
     if (node.children.empty()) {
@@ -256,6 +265,7 @@ double B5TreeCanvas::computeSubtreeWidth(int nodeId) {
     return node.unitWidth;
 }
 
+// 横向取子树区间的中点，纵向按深度排列。同一深度对应已经分配了相同数量的任务。
 void B5TreeCanvas::assignPositions(int nodeId, double leftX, double pitchX, double levelY) {
     TreeNode& node = nodes_[static_cast<std::size_t>(nodeId)];
     const double centerX = leftX + node.unitWidth * pitchX * 0.5;
@@ -269,6 +279,7 @@ void B5TreeCanvas::assignPositions(int nodeId, double leftX, double pitchX, doub
     }
 }
 
+// 宽和高分别算能放下的倍率，取其中较小值，避免纵向放得下而横向被切掉。
 void B5TreeCanvas::fitTreeToBounds() {
     if (nodes_.empty() || width() < 40.0 || height() < 40.0) {
         zoom_ = 1.0;
@@ -368,7 +379,6 @@ void B5TreeCanvas::paint(QPainter* painter) {
         painter->drawText(tagRect, Qt::AlignCenter, edgeText);
     }
 
-    // 2. 绘制利落微圆角建筑图元节点（radius: 4，告别臃肿大圆角气泡）
     for (const TreeNode& node : nodes_) {
         const QPointF p = node.pos;
         if (node.depth == 0) {
@@ -413,7 +423,7 @@ void B5TreeCanvas::paint(QPainter* painter) {
         QString topText;
         QString bottomText;
         if (node.isPruned) {
-            topText = QStringLiteral("✕ 剪枝");
+            topText = QStringLiteral("剪枝");
             bottomText = node.pruneReason == b5::PruneReason::LowerBound
                              ? QStringLiteral("%1+%2≥%3")
                                    .arg(node.cost)
@@ -421,7 +431,7 @@ void B5TreeCanvas::paint(QPainter* painter) {
                                    .arg(node.bestAtPrune)
                              : QStringLiteral("g=%1≥%2").arg(node.cost).arg(node.bestAtPrune);
         } else if (node.isBest) {
-            topText = QStringLiteral("★ 最优");
+            topText = QStringLiteral("当前最好");
             bottomText = QStringLiteral("费用 %1").arg(node.cost);
         } else {
             topText = QStringLiteral("P%1").arg(node.person + 1);
@@ -442,7 +452,6 @@ void B5TreeCanvas::paint(QPainter* painter) {
 
     painter->restore();
 
-    // 左上角无框编辑图例（直接落于点阵纸面，零漂浮圆角胶囊盒）
     QFont legendFont(QStringLiteral("Noto Sans SC"));
     legendFont.setPixelSize(11);
     painter->setFont(legendFont);
@@ -458,9 +467,9 @@ void B5TreeCanvas::paint(QPainter* painter) {
         lx += 94.0;
     };
     drawDot(QColor(QStringLiteral("#246A50")), QStringLiteral("当前路径"));
-    drawDot(QColor(QStringLiteral("#B8731E")), QStringLiteral("最优方案"));
+    drawDot(QColor(QStringLiteral("#B8731E")), QStringLiteral("当前最好"));
     drawDot(QColor(QStringLiteral("#C04238")), QStringLiteral("剪枝分支"));
-    drawDot(QColor(QStringLiteral("#B7B2A7")), QStringLiteral("已回溯节点"));
+    drawDot(QColor(QStringLiteral("#B7B2A7")), QStringLiteral("其他节点"));
 
     if (truncatedDisplay_) {
         painter->setPen(QColor(QStringLiteral("#875210")));

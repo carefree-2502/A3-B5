@@ -1,3 +1,6 @@
+// 先手算一条路：任务依次交给第 2、1、3 人，费用 6 + 2 + 1 = 9。然后看其他路为什么可以不走完。
+// 实现细节见同目录 assignment_solver.cpp。
+
 #pragma once
 
 #include "model/assignment_result.hpp"

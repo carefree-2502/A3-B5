@@ -1,3 +1,5 @@
+// 给求解器注入取消条件和事件上限。分别检查搜索被停止和只停止记录这两种结果。
+
 #include "model/assignment_result.hpp"
 #include "model/cost_matrix.hpp"
 #include "solver/assignment_solver.hpp"
@@ -47,7 +49,7 @@ void checkDefaultCallUnchanged() {
             "朴素 DFS 统计不应改变");
     require(naive.taskToPerson.size() == 3 && naive.taskToPerson[0] == 1 &&
                 naive.taskToPerson[1] == 0 && naive.taskToPerson[2] == 2,
-            "官方样例分配方案应为 2/1/3");
+            "固定样例分配方案应为 2/1/3");
     require(naive.events.empty() && naive.totalEvents == 0 && !naive.eventsTruncated,
             "默认调用不应缓存事件");
 
