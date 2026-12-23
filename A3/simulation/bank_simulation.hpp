@@ -1,3 +1,6 @@
+// 固定样例里 08:10 的 005 要等到 08:16。沿 processArrival、assignIdleWindows、processCompletion 看原因。
+// 实现细节见同目录 bank_simulation.cpp。
+
 #pragma once
 
 #include "../model/customer.hpp"

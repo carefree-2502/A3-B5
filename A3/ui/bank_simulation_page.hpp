@@ -1,3 +1,6 @@
+// 暂停只影响推进速度。窗口状态、排队人数和时钟都应来自同一轮模拟。
+// 实现细节见同目录 bank_simulation_page.cpp。
+
 #pragma once
 
 #include "../simulation/bank_simulation.hpp"

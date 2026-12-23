@@ -1,3 +1,6 @@
+// 跟着 001 一般、002 特殊、003 一般走一遍。依次开一般窗、特殊窗、特殊窗，叫到 001、002、003。
+// 实现细节见同目录 member2_waiting_queue.cpp。
+
 #pragma once
 
 #include "customer.hpp"
@@ -12,6 +15,8 @@ namespace a3 {
 // 号码从 1 开始连续发放，两类客户共用同一套号码。
 class WaitingQueue {
 public:
+    // 队列拥有整条链上的节点。默认复制只会复制地址，两份队列就会争着释放同一批节点。
+    // 这里同时禁用复制构造和复制赋值。若真要复制，必须建立各自的节点并保留原号码。
     WaitingQueue() = default;
     ~WaitingQueue();
     WaitingQueue(const WaitingQueue&) = delete;
@@ -32,6 +37,8 @@ public:
     void clear();
 
 private:
+    // 一般队和特殊队分别保存队首与队尾，服务顺序各自独立。两队共享下面这一个发号器。
+    // 空队必须头尾都空，只有一个人时头尾指向同一个节点。每个节点只知道下一人。
     struct Node; // 在 .cpp 中定义，手写节点和 next 指针
     Node* generalHead_ = nullptr;
     Node* generalTail_ = nullptr;

@@ -1,3 +1,5 @@
+// 界面定时触发 tick，排队和窗口规则由 BankSimulation 处理。结束后交给主窗口保存。
+
 #include "bank_simulation_page.hpp"
 
 #include "member1_style.hpp"
@@ -334,6 +336,7 @@ std::optional<int> BankSimulationPage::currentMinute() const {
     return displayMinute_;
 }
 
+// 定时器只决定什么时候推进。下一件事具体发生在几点，由有序事件表的表头决定。
 void BankSimulationPage::tick() {
     if (!simulation_.prepared() || simulation_.finished()) {
         finishSimulation();
@@ -438,6 +441,7 @@ void BankSimulationPage::abortSimulation(const std::string& error) {
     showMemberMessage(this, QMessageBox::Warning, QStringLiteral("模拟中断"), reason);
 }
 
+// 模拟中的日期和窗口数属于本轮输入。运行时冻结这些控件，结束或异常退出时恢复。
 void BankSimulationPage::applyLock(bool locked) {
     // 模拟运行中锁定日期与窗口数，结束后才允许修改并重新模拟。
     dateEdit_->setEnabled(!locked);

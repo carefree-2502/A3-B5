@@ -21,7 +21,8 @@ target_compile_options(studio_compile_options INTERFACE
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>
 )
 
-# 直接复用 A3 现有纯 C++17 核心与数据库/账号层源码，绝不复制粘贴实现。
+# 直接复用 A3 现有纯 C++17 核心与数据库/账号层源码。
+# 这里只把已有的银行模块编译成库。录入、队列、模拟、保存和统计都沿用独立工程的代码，界面不再算第二遍。
 add_library(studio_a3_backend STATIC
     "${STUDIO_REPO_ROOT}/A3/input/customer_input.cpp"
     "${STUDIO_REPO_ROOT}/A3/model/member2_waiting_queue.cpp"
@@ -39,6 +40,8 @@ target_include_directories(studio_a3_backend PUBLIC
 target_link_libraries(studio_a3_backend PUBLIC studio_compile_options Qt6::Sql Qt6::Network)
 
 # 直接复用 B5 现有纯 C++17 求解器、输入校验与性能对比核心。
+# 工作台把独立工程中的求解器、输入和性能模块直接编入同一个静态库。
+# 表格和按钮可以各有一套，求解规则只维护一份。比较两个程序时先确认输入和策略相同。
 add_library(studio_b5_backend STATIC
     "${STUDIO_REPO_ROOT}/B5/input/cost_input.cpp"
     "${STUDIO_REPO_ROOT}/B5/solver/assignment_solver.cpp"
@@ -52,6 +55,7 @@ target_link_libraries(studio_b5_backend PUBLIC studio_compile_options)
 
 # 工作台 C++ 控制器与 QPainter 矢量画布库
 add_library(studio_controllers STATIC
+    src/input_path.hpp
     src/a3_controller.hpp
     src/a3_controller.cpp
     src/a3_gantt_canvas.hpp
@@ -114,7 +118,7 @@ target_link_libraries(studio_qml_module PUBLIC studio_controllers)
 qt_add_executable(a3_b5_studio src/main.cpp)
 target_link_libraries(a3_b5_studio PRIVATE studio_qml_module studio_qml_moduleplugin)
 
-# 构建时同步复制 A3 与 B5 的官方样例数据到运行目录旁
+# 构建时同步复制 A3 与 B5 的固定样例数据到运行目录旁
 add_custom_command(TARGET a3_b5_studio POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:a3_b5_studio>/data"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different

@@ -1,3 +1,5 @@
+// 统一设置独立版页面样式。改变按钮外观不会改变求解策略的编号。
+
 #pragma once
 
 #include <QString>

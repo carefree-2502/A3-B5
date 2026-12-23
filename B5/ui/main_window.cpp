@@ -1,3 +1,5 @@
+// 独立版从这里发起搜索、接收取消和显示结果。后台持有输入副本，界面只在主线程更新。
+
 #include "main_window.hpp"
 
 #include "cost_input_page.hpp"
@@ -187,6 +189,7 @@ void MainWindow::setSearchPanel(QWidget* panel) {
     }
 }
 
+// 按钮触发时固定矩阵和策略。开新线程前处理上一轮线程的生命周期，防止销毁仍可连接的线程。
 void MainWindow::startSolve() {
     if (solving_.load()) {
         return;
@@ -253,6 +256,7 @@ void MainWindow::startComparison() {
     performancePage_->startComparison(*snapshot);
 }
 
+// 等待后台主动停下。收到取消请求到真正退出之间，用户仍不能再次启动同一任务。
 void MainWindow::requestCancel() {
     if (!solving_.load()) {
         return;
@@ -263,6 +267,7 @@ void MainWindow::requestCancel() {
     }
 }
 
+// 输入一变，原来的总价、分配和回放对应旧矩阵，必须一起失效。
 void MainWindow::onMatrixChanged() {
     if (solving_.load() || (performancePage_ != nullptr && performancePage_->isRunning())) {
         return;
@@ -291,6 +296,7 @@ void MainWindow::updateControls() {
     }
 }
 
+// 后台结束再恢复编辑。取消、出错和正常结束要走不同的显示分支，不能只看有没有找到过叶子。
 void MainWindow::finishSolve(const AssignmentResult& result, SolveMode mode) {
     if (worker_.joinable()) {
         worker_.join();

@@ -1,10 +1,10 @@
+// 不同业务颜色从这里引用。改颜色时同时检查图例与画布，画布的色值还在对应的 C++ 文件中。
+
 pragma Singleton
 import QtQml
 import QtQuick
 
-// 统一暖纸编辑视觉令牌（呼应 Claude.ai 的克制人文编辑美学）：
-// 仅保留 2 套字体族（Noto Serif SC 展示衬线 + Noto Sans SC 现代无衬线），
-// 以及暖纸白、深炭黑、暖陶红与清晰语义数据色。
+// Windows 优先用系统中文字体，避免在没有思源字体的演示机上字体回退不一致。
 QtObject {
     readonly property color canvasBg: "#FAF9F5"
     readonly property color surface: "#FFFFFF"
@@ -55,7 +55,7 @@ QtObject {
     readonly property int radiusControl: 8
 
     // 仅使用 2 套字体族：展示衬线 + 现代无衬线
-    readonly property string serifFamily: "Noto Serif SC"
-    readonly property string fontFamily: "Noto Sans SC"
-    readonly property string monoFamily: "Noto Sans SC"
+    readonly property string serifFamily: Qt.platform.os === "windows" ? "SimSun" : "Noto Serif SC"
+    readonly property string fontFamily: Qt.platform.os === "windows" ? "Microsoft YaHei UI" : "Noto Sans SC"
+    readonly property string monoFamily: Qt.platform.os === "windows" ? "Microsoft YaHei UI" : "Noto Sans SC"
 }

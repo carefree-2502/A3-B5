@@ -1,8 +1,9 @@
+// 外框负责点击和悬停，内部文字与背景负责反馈。按下时只缩放内容，鼠标靠边也能稳定命中。
+
 import QtQuick
 import QtQuick.Controls.Basic
 
 // 统一样式按钮：炭黑主操作 / 纸白描边次操作 / 陶红强调 / 危险与轻文本按钮。
-// 缩放仅作用于视觉层（background/contentItem），外层命中框始终稳定，杜绝边缘悬停抖动。
 Button {
     id: root
 

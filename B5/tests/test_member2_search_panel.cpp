@@ -1,3 +1,5 @@
+// 把事件交给面板后观察步进和还原。显示路径随事件位置变化，求解结果应保持不变。
+
 #include "solver/assignment_solver.hpp"
 #include "ui/search_panel.hpp"
 

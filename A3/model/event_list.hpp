@@ -1,3 +1,6 @@
+// 读 insert 看怎样找到位置，读 takeEarliest 看怎样取走头节点并维护尾指针。
+// 实现细节见同目录 event_list.cpp。
+
 #pragma once
 
 #include "customer.hpp"

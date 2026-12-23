@@ -1,3 +1,5 @@
+// 从任务编号查到所选人员，再按行列取单项费用。负责把搜索结果译成可读的分配表。
+
 #include "output/assignment_output.hpp"
 
 #include "solver/assignment_solver.hpp"

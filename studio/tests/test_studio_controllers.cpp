@@ -1,3 +1,5 @@
+// 先在临时目录测试录入、保存、查改，再求解同一张矩阵并逐步回放。最后用真正的 QML 引擎检查页面连接。
+
 // A3-B5 Qt Quick 工作台集成自测：
 // 1. 验证 A3Controller（注册登录、样例导入、模拟跑通、事务保存/查询/更正）；
 // 2. 验证 B5Controller（样例矩阵求解、状态空间树事件回放、四策略性能对比与矩阵修改重置）；
@@ -15,6 +17,8 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QFile>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QHoverEvent>
 #include <QImage>
@@ -87,9 +91,29 @@ void testA3ControllerEndToEnd(const QTemporaryDir& tempDir) {
     CHECK(a3.updateDisplayName(QStringLiteral("演示操作员")));
     CHECK(a3.displayName() == QStringLiteral("演示操作员"));
 
-    // 官方 5 人样例 + 默认 3+1 窗口运行并保存
+    // 5 人样例 + 默认 3+1 窗口运行并保存
     CHECK(a3.loadSampleCustomers());
     CHECK(a3.customerCount() == 5);
+    // 临时目录模拟解压到中文路径的情况。用同一组数据逐步走到 005 等候的时刻。
+    const auto csv = tempDir.filePath(QStringLiteral("客户样例.csv"));
+    const auto matrix = tempDir.filePath(QStringLiteral("任务样例.txt"));
+    CHECK(QFile::copy(QStringLiteral("A3/data/customers.csv"), csv));
+    CHECK(QFile::copy(QStringLiteral("B5/data/assignment.txt"), matrix));
+    CHECK(a3.importCsvFile(csv));
+    studio::B5Controller imported;
+    CHECK(imported.importMatrixFile(matrix));
+    // 固定时长后可以逐步预言时钟。第六步要停在第 10 分钟，此时特殊队里应有且只有一人。
+    // 跑完再改变窗口数，页面上的旧结果应立即失效，但过去已经保存的营业记录不应该被删除。
+    for (const int expected : {0, 1, 3, 5, 6, 10}) {
+        CHECK(a3.stepSimulation());
+        CHECK(a3.displayMinute() == expected);
+    }
+    CHECK(a3.specialQueue().size() == 1);
+    CHECK(a3.runToCompletion());
+    CHECK(a3.displayMinute() == 24);
+    a3.setGeneralWindowCount(2);
+    CHECK(!a3.hasSimResult() && !a3.simFinished());
+    a3.setGeneralWindowCount(3);
     a3.setBusinessDate(QStringLiteral("2026-12-17"));
     CHECK(a3.runToCompletion());
     CHECK(a3.simFinished());
@@ -186,14 +210,35 @@ void testB5ControllerEndToEnd() {
     CHECK(b5.assignmentRows().size() == 3);
     CHECK(b5.unassignedPersons().size() == 1);
 
+    // 默认在最后，查找应回到第一处剪枝。再次按下，移动到下一处。
+    CHECK(b5.hasRecordedPrune());
+    b5.seekNextPrune();
+    const int firstPrune = b5.replayStep();
+    CHECK(firstPrune > 0 && b5.replayPruned() == 1);
+    b5.seekNextPrune();
+    CHECK(b5.replayStep() > firstPrune && b5.replayPruned() == 2);
+    for (int i = 0; i < 3; ++i) {
+        b5.seekNextPrune();
+    }
+    CHECK(b5.replayStep() == 32 && b5.replayPruned() == 5);
+    CHECK(b5.replayCurrentCostText() == QStringLiteral("7"));
+    CHECK(b5.replayBestCostText() == QStringLiteral("9"));
+    CHECK(b5.replaySummaryText().contains(QStringLiteral("剩余至少 6")));
     // 单步回放控制
     b5.resetReplay();
     CHECK(b5.replayStep() == 0);
+    CHECK(b5.replayExpanded() == 0 && b5.replayPruned() == 0 && b5.replayGenerated() == 0);
+    CHECK(b5.replayBestCostText() == QStringLiteral("—"));
     b5.stepForward();
     CHECK(b5.replayStep() == 1);
     b5.stepBackward();
     CHECK(b5.replayStep() == 0);
 
+    b5.setSolveMode(0);
+    CHECK(!b5.hasResult() && !b5.hasRecordedPrune() && b5.replayTotalSteps() == 0);
+    CHECK(b5.startSampleReplay());
+    CHECK(waitUntil([&b5]() { return !b5.solving(); }));
+    CHECK(b5.solveMode() == 2 && b5.prunedBranches() == 8);
     // 四策略性能对比
     b5.setBenchmarkRepetitions(2);
     CHECK(b5.startBenchmark());
@@ -316,14 +361,14 @@ void testQmlEngineLoadsMainWithoutErrors(const QTemporaryDir& tempDir) {
                         if (item == nullptr) {
                             return;
                         }
-                        const QPointF origin = item->mapToScene(QPointF(0.0, 0.0));
+                        // 在控件自身坐标内取点，再映射到窗口。投影缩放后原始宽度和屏幕宽度不同。
                         int falseDrops = 0;
                         bool entered = false;
                         QPointF prevPos(0.0, 0.0);
                         for (int step = 0; step < 12; ++step) {
                             const qreal frac = 0.12 + 0.76 * (static_cast<qreal>(step) / 11.0);
-                            const QPointF pos(origin.x() + item->width() * frac,
-                                              origin.y() + item->height() * 0.5);
+                            const QPointF pos = item->mapToScene(
+                                QPointF(item->width() * frac, item->height() * 0.5));
                             QHoverEvent ev(step == 0 ? QEvent::HoverEnter : QEvent::HoverMove, pos,
                                            win->mapToGlobal(pos), prevPos);
                             QCoreApplication::sendEvent(win, &ev);
@@ -396,6 +441,11 @@ void testQmlEngineLoadsMainWithoutErrors(const QTemporaryDir& tempDir) {
     if (!captureDir.isEmpty() && !engine.rootObjects().isEmpty()) {
         QDir().mkpath(captureDir);
         if (auto* win = qobject_cast<QQuickWindow*>(engine.rootObjects().first())) {
+            if (qEnvironmentVariableIsSet("STUDIO_SMALL_SCREEN")) {
+                win->resize(1152, 648);
+            } else {
+                win->resize(1380, 860);
+            }
             auto pumpAndGrab = [&](const QString& fileName) {
                 for (int i = 0; i < 8; ++i) {
                     QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
@@ -456,11 +506,15 @@ void testQmlEngineLoadsMainWithoutErrors(const QTemporaryDir& tempDir) {
                 pumpAndGrab(QStringLiteral("07_a3_customers.png"));
 
                 a3View->setProperty("currentSubTab", 1);
+                for (int step = 0; step < 6; ++step) {
+                    a3.stepSimulation();
+                }
+                pumpAndGrab(QStringLiteral("08_a3_waiting.png"));
                 a3.runToCompletion();
                 pumpAndGrab(QStringLiteral("08_a3_simulation.png"));
 
                 a3.saveSimulationResult();
-                a3.searchTicket(QStringLiteral("003"));
+                a3.searchTicket(QStringLiteral("005"));
                 a3View->setProperty("currentSubTab", 2);
                 pumpAndGrab(QStringLiteral("09_a3_records.png"));
 
@@ -480,6 +534,12 @@ void testQmlEngineLoadsMainWithoutErrors(const QTemporaryDir& tempDir) {
 
                 b5View->setProperty("currentSubTab", 1);
                 pumpAndGrab(QStringLiteral("12_b5_tree.png"));
+                b5.seekNextPrune();
+                b5.seekNextPrune();
+                b5.seekNextPrune();
+                b5.seekNextPrune();
+                b5.seekNextPrune();
+                pumpAndGrab(QStringLiteral("12_b5_prune.png"));
 
                 b5View->setProperty("currentSubTab", 2);
                 pumpAndGrab(QStringLiteral("13_b5_benchmark_empty.png"));
@@ -497,6 +557,15 @@ void testQmlEngineLoadsMainWithoutErrors(const QTemporaryDir& tempDir) {
 
 int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
+    // Windows 的离屏插件可能读不到系统字体。仅抓图时显式加载本机字体。
+#ifdef Q_OS_WIN
+    if (qEnvironmentVariableIsSet("STUDIO_CAPTURE_DIR")) {
+        for (const auto* name : {"msyh.ttc", "msyhbd.ttc", "simsun.ttc", "seguisym.ttf"}) {
+            QFontDatabase::addApplicationFont(qEnvironmentVariable("WINDIR") +
+                                              QStringLiteral("/Fonts/") + QString::fromLatin1(name));
+        }
+    }
+#endif
     QTemporaryDir tempDir;
     CHECK(tempDir.isValid());
 

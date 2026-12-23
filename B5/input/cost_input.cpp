@@ -1,7 +1,10 @@
+// 文件首行是人数和任务数，之后每行一个人。先读完整张临时矩阵，成功后才替换输出。
+
 #include "input/cost_input.hpp"
 
 #include <cerrno>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <limits>
 #include <sstream>
@@ -56,6 +59,7 @@ bool parseNonNegativeInt(const std::string& token, int& value, std::string& reas
 }
 
 // 校验人数 n 与任务数 m 满足 n > 0、m > 0、n >= m，且尺寸在安全上限内。
+// 每项任务占用一个人，任务多于人数时无解。在分配存储前就拒绝越界维度。
 bool validateDimensions(long long n, long long m, std::string& errorMessage) {
     if (n <= 0 || m <= 0) {
         errorMessage = "人数 n 和任务数 m 必须为正整数";
@@ -96,6 +100,7 @@ bool parseHeaderLine(std::string headerLine,
 }
 
 // 逐行解析单个人员的费用行：该行必须恰好包含 cols 项非负整数费用，禁止跨行拼凑。
+// 按行确认人数和任务的对应关系，空白隔开费用，负数或多余数据都不能混进去。
 bool parseCostRowLine(const std::string& rowLine,
                       std::size_t person,
                       CostMatrix& matrix,
@@ -155,6 +160,8 @@ bool readCostMatrix(std::istream& in, CostMatrix& out, std::string& errorMessage
     }
 
     CostMatrix matrix(static_cast<std::size_t>(n), static_cast<std::size_t>(m));
+    // 一行对应一个人。少一格就应指出这一行有误，不能拿下一行的第一个数来凑。
+    // 临时矩阵读完所有人员之后，还要继续检查末尾有没有多余内容。
     for (std::size_t person = 0; person < matrix.rows(); ++person) {
         std::string rowLine;
         if (!std::getline(in, rowLine)) {
@@ -182,6 +189,7 @@ bool readCostMatrix(std::istream& in, CostMatrix& out, std::string& errorMessage
         return false;
     }
 
+    // 只在完整读取成功后交出矩阵。某行出错时，调用方可以继续使用原来的数据。
     out = std::move(matrix);
     return true;
 }
@@ -190,7 +198,8 @@ bool loadCostMatrixFromFile(const std::string& filePath,
                             CostMatrix& out,
                             std::string& errorMessage) {
     errorMessage.clear();
-    std::ifstream file(filePath);
+    // Qt 传来的是 UTF-8 路径，Windows 下先转为文件系统原生路径，保留中文目录名。
+    std::ifstream file(std::filesystem::u8path(filePath));
     if (!file.is_open()) {
         errorMessage = "无法打开费用矩阵文件：" + filePath;
         return false;

@@ -1,3 +1,6 @@
+// 表格是一份可编辑草稿。开始计算前读出独立矩阵并检查维度与费用，计算期间锁住编辑入口。
+// 相关接口：CostInputPage、matrixSnapshot、importFile。
+
 #pragma once
 
 #include "model/cost_matrix.hpp"

@@ -1,3 +1,5 @@
+// 登录、注册和退出在这里切换窗口。登录成功才创建业务界面，退出后要回到登录入口。
+
 #include "account_flow.hpp"
 #include "../ui/member1_style.hpp"
 

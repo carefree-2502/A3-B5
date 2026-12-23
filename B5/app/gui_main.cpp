@@ -1,3 +1,5 @@
+// 这是独立图形版入口。求解按钮接到 MainWindow，统一工作台则从 studio/src/main.cpp 启动。
+
 // B5 图形界面入口：创建主窗口并进入事件循环。
 // 核心求解逻辑仍在 b5_core 中，主窗口通过 b5_qt_components 复用成员 1 的页面。
 

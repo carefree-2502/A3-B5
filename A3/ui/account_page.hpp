@@ -1,3 +1,6 @@
+// 独立版的个人资料页把显示名和改密分开提交。留意失败时的提示与成功后的账号状态。
+// 相关接口：logoutRequested、displayNameChanged、saveDisplayName。
+
 #pragma once
 
 #include "../account/account_store.hpp"

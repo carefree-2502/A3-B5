@@ -1,3 +1,5 @@
+// 从首页打开文档时查找本地文件，把 Markdown 转成可显示的内容。相对链接要以当前文档的位置为准。
+
 #include "studio_info_controller.hpp"
 
 #include <QBrush>
@@ -29,7 +31,6 @@
 namespace studio {
 namespace {
 
-// 将 Markdown 解析结果应用暖纸编辑样式（衬线标题、柔边表格、暖灰代码块、本地图片与陶红链接）。
 QString renderMarkdownToStyledHtml(const QString& markdown, const QString& docDirPath) {
     QTextDocument doc;
     QFont baseFont(QStringLiteral("Noto Sans SC"));

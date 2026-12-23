@@ -1,3 +1,5 @@
+// 横轴是从开门起经过的分钟数。到达至开始画等待段，开始至结束画办理段。
+
 #include "a3_gantt_canvas.hpp"
 
 #include <QFont>
@@ -75,7 +77,7 @@ void A3GanttCanvas::paint(QPainter* painter) {
             bounds.adjusted(28.0, 0.0, -28.0, 0.0), Qt::AlignCenter | Qt::TextWordWrap,
             useSavedRecords_
                 ? QStringLiteral("该营业日暂无办理记录，保存模拟结果后将在此生成时间轴甘特图。")
-                : QStringLiteral("点击「开始模拟」或「一键完成」后，将在此实时绘制每位客户的等待与"
+                : QStringLiteral("有客户办结后，这里会显示他的排队和"
                                  "办理时间轴。"));
         return;
     }
@@ -103,11 +105,11 @@ void A3GanttCanvas::paint(QPainter* painter) {
     }
     const int axisMax = std::max(10, static_cast<int>(std::ceil(maxMinute / 5.0) * 5.0));
 
+    // 先把分钟除以横轴总时长，再乘可用像素宽度。到达、开始和结束都用同一把尺子。
     auto xForMinute = [&](double minute) -> qreal {
         return plotRect.left() + (minute / static_cast<double>(axisMax)) * plotRect.width();
     };
 
-    // 顶部克制图例（平直小色块，贴合暖纸视觉体系）
     QFont legendFont(QStringLiteral("Noto Sans SC"));
     legendFont.setPixelSize(11);
     painter->setFont(legendFont);
@@ -125,15 +127,28 @@ void A3GanttCanvas::paint(QPainter* painter) {
     drawLegend(QColor(QStringLiteral("#246A50")), QStringLiteral("一般业务办理"));
     drawLegend(QColor(QStringLiteral("#B8731E")), QStringLiteral("特殊业务办理"));
 
-    if (records.size() > 14u) {
+    // 查号后把显示区移到目标所在的一组。只改变画布范围，统计仍然用全天记录。
+    // 图里一次能放几行要看高度。查到的客户靠后时，先算出他属于哪一组，再从这一组的开头画。
+    // 改变的是显示范围，计算当日统计使用的仍然是整天的记录。
+    const auto capacity = static_cast<std::size_t>(std::clamp(plotRect.height() / 23.0, 1.0, 14.0));
+    std::size_t first = 0;
+    if (useSavedRecords_ && controller_->highlightedTicket() > 0) {
+        const auto hit = std::find_if(records.begin(), records.end(), [this](const auto& rec) {
+            return rec.ticketNumber == controller_->highlightedTicket();
+        });
+        if (hit != records.end()) {
+            first = static_cast<std::size_t>(hit - records.begin()) / capacity * capacity;
+        }
+    }
+    const std::size_t visibleCount = std::min(records.size() - first, capacity);
+    if (records.size() > capacity) {
         painter->setPen(QColor(QStringLiteral("#736F66")));
         painter->drawText(
             QRectF(plotRect.left(), 8.0, bounds.width() - plotRect.left() - 16.0, 18.0),
             Qt::AlignVCenter | Qt::AlignRight,
-            QStringLiteral("展示前 14 位（共 %1 位）").arg(records.size()));
+            QStringLiteral("%1–%2 / %3").arg(first + 1).arg(first + visibleCount).arg(records.size()));
     }
 
-    // 竖向发丝网格线与时间刻度
     const int tickCount = 6;
     QFont tickFont(QStringLiteral("Noto Sans SC"));
     tickFont.setPixelSize(11);
@@ -153,8 +168,6 @@ void A3GanttCanvas::paint(QPainter* painter) {
     painter->drawLine(QPointF(plotRect.left(), plotRect.bottom()),
                       QPointF(plotRect.right(), plotRect.bottom()));
 
-    // 最多优雅展示前 14 条记录
-    const std::size_t visibleCount = std::min<std::size_t>(records.size(), 14u);
     const qreal rowStep =
         plotRect.height() / static_cast<qreal>(std::max<std::size_t>(1u, visibleCount));
     const qreal barHeight = std::clamp(rowStep * 0.48, 12.0, 22.0);
@@ -162,10 +175,10 @@ void A3GanttCanvas::paint(QPainter* painter) {
     QFont labelFont(QStringLiteral("Noto Sans SC"));
     labelFont.setPixelSize(12);
     QFont barTextFont(QStringLiteral("Noto Sans SC"));
-    barTextFont.setPixelSize(11);
+    barTextFont.setPixelSize(12);
 
     for (std::size_t i = 0; i < visibleCount; ++i) {
-        const a3::ServiceRecord& rec = records[i];
+        const a3::ServiceRecord& rec = records[first + i];
         const qreal rowTop = plotRect.top() + static_cast<qreal>(i) * rowStep;
         const qreal cy = rowTop + 0.5 * rowStep;
         const qreal barTop = cy - barHeight * 0.5;
@@ -196,7 +209,6 @@ void A3GanttCanvas::paint(QPainter* painter) {
         const qreal xArrive = xForMinute(rec.arrivalMinute);
         const qreal xWaitEnd = xForMinute(waitEnd);
 
-        // 等待段（克制暖石条）
         if (xWaitEnd > xArrive + 1.0) {
             painter->setPen(Qt::NoPen);
             painter->setBrush(QColor(QStringLiteral("#DDD8CC")));
@@ -205,7 +217,6 @@ void A3GanttCanvas::paint(QPainter* painter) {
                 2.0, 2.0);
         }
 
-        // 办理段（利落 3px 微圆角）
         if (rec.startMinute.has_value()) {
             const int svcEnd = rec.endMinute.value_or(std::max(*rec.startMinute, currentClock));
             const qreal xStart = xForMinute(*rec.startMinute);
@@ -218,13 +229,15 @@ void A3GanttCanvas::paint(QPainter* painter) {
             painter->setBrush(fillColor);
             painter->drawRoundedRect(QRectF(xStart, barTop, xEnd - xStart, barHeight), 3.0, 3.0);
 
+            // 画布和记录表用同一组时刻。开始减到达是等待，结束减开始是办理，两段加起来就是逗留。
             if (rec.endMinute.has_value()) {
+                // 没有等待时只标办理时长。有等待时把两段相加，让人可以对着记录表核算逗留时间。
                 const int waitM = *rec.startMinute - rec.arrivalMinute;
                 const int svcM = *rec.endMinute - *rec.startMinute;
                 const int stayM = *rec.endMinute - rec.arrivalMinute;
                 const QString note =
-                    waitM > 0 ? QStringLiteral("等%1+办%2=%3m").arg(waitM).arg(svcM).arg(stayM)
-                              : QStringLiteral("办%1m · 留%2m").arg(svcM).arg(stayM);
+                    waitM > 0 ? QStringLiteral("等%1 + 办%2 = %3").arg(waitM).arg(svcM).arg(stayM)
+                              : QStringLiteral("办理 %1 分钟").arg(svcM);
                 painter->setFont(barTextFont);
                 const QFontMetricsF fm(barTextFont);
                 const qreal noteW = fm.horizontalAdvance(note) + 6.0;

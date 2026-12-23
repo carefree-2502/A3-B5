@@ -1,17 +1,19 @@
+// 顶部导航由 currentSection 选择首页、银行或分配。各页面保留自己的子页编号，切换时不必重建控制器。
+
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Studio.Canvas 1.0
 
 // A3-B5 统一双模块工作台主窗口：
-// 顶部单行极简通栏（呼应 Claude.ai 顶部导航），零重侧边栏干扰，为首页编辑排版与算法画布留出充裕空间。
 ApplicationWindow {
     id: appWindow
 
-    width: 1380
-    height: 860
-    minimumWidth: 1180
-    minimumHeight: 740
+    // Screen 给出的是逻辑像素。投影仪或系统放大时，给任务栏、标题栏留出位置。
+    width: Math.min(1380, Screen.desktopAvailableWidth - 16)
+    height: Math.min(860, Screen.desktopAvailableHeight - 48)
+    minimumWidth: 800
+    minimumHeight: 480
     visible: true
     title: "A3-B5 数据结构与算法可视化工作台"
     color: Theme.canvasBg
@@ -43,9 +45,7 @@ ApplicationWindow {
             b5View.currentSubTab = slide.actionTab
             appWindow.currentSection = 2
         } else if (slide.actionKind === "b5_demo") {
-            b5Controller.loadSampleMatrix()
-            b5Controller.setSolveMode(2)
-            b5Controller.startSolve()
+            if (!b5Controller.startSampleReplay()) return
             b5View.currentSubTab = slide.actionTab
             appWindow.currentSection = 2
         } else if (slide.actionKind === "url") {
@@ -96,7 +96,6 @@ ApplicationWindow {
                 anchors.fill: parent
                 spacing: 0
 
-                // 灯箱顶栏（固定高度，绝不挤压底部区域）
                 Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 60
@@ -164,7 +163,6 @@ ApplicationWindow {
 
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
 
-                // 中间主体：显式允许垂直弹性缩放（Layout.minimumHeight: 0），杜绝长标题撑爆弹窗下沿
                 Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -266,7 +264,6 @@ ApplicationWindow {
                             }
                         }
 
-                        // 右侧讲解与模块直达栏（上部可滚动说明 + 底部固定操作区，绝不溢出）
                         ColumnLayout {
                             Layout.fillWidth: false
                             Layout.preferredWidth: 334
@@ -551,7 +548,6 @@ ApplicationWindow {
 
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
 
-                // 文档富文本阅读画布（圆角留白内衬，彻底避免底部直角溢出）
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -619,10 +615,14 @@ ApplicationWindow {
     }
 
     ColumnLayout {
-        anchors.fill: parent
+        // 只在空间不足时等比缩放。先算布局尺寸再缩放，按钮的点击范围也会一起变化。
+        readonly property real fit: Math.min(1, appWindow.width / 1290, appWindow.height / 800)
+        width: appWindow.width / fit
+        height: appWindow.height / fit
+        scale: fit
+        transformOrigin: Item.TopLeft
         spacing: 0
 
-        // 顶部单行极简导航栏：首页顶部无边框融入背景，滚动或进入子模块时呈现 1px 柔和发丝分隔。
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 64
@@ -713,7 +713,6 @@ ApplicationWindow {
 
                 Item { Layout.fillWidth: true }
 
-                // 右侧动作区（呼应 Claude.ai 右上角双动作布局）
                 RowLayout {
                     spacing: 12
 
@@ -744,8 +743,8 @@ ApplicationWindow {
                         variant: "primary"
                         implicitHeight: 34
                         text: a3Controller.loggedIn
-                              ? ("操作员：" + a3Controller.displayName)
-                              : "立即体验 B5"
+                              ? "进入营业厅"
+                              : "进入 B5"
                         onClicked: {
                             if (a3Controller.loggedIn) {
                                 a3View.currentSubTab = 1

@@ -1,3 +1,5 @@
+// 同一块指标可以显示人数、费用或平均时长。这里接收已算好的显示值，不在界面重复计算平均数。
+
 import QtQuick
 import QtQuick.Layouts
 

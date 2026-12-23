@@ -1,3 +1,6 @@
+// 这是独立版的界面流程。Studio 用 A3Controller 调同一个 AccountStore。
+// 实现细节见同目录 account_flow.cpp。
+
 #pragma once
 
 #include "account_store.hpp"

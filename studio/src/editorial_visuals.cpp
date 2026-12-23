@@ -1,3 +1,5 @@
+// 图标按种类选择画法。插图先计算源图和目标区域的比例，再决定完整显示还是裁去边缘。
+
 #include "editorial_visuals.hpp"
 
 #include <QPainter>
@@ -84,7 +86,6 @@ void StudioEmblem::paint(QPainter* painter) {
         return;
     }
 
-    // 分工卡片顶部极简线稿徽标（细炭黑笔触 + 局部陶红点缀）。
     QPen linePen(strokeColor_, 1.55, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     painter->setPen(linePen);
     painter->setBrush(Qt::NoBrush);
@@ -274,7 +275,6 @@ void EditorialImage::paint(QPainter* painter) {
     const qreal boxAspect = bounds.width() / bounds.height();
 
     if (fillMode_ == QStringLiteral("contain")) {
-        // 完整居中适配（灯箱模式绝不裁切插画内容）
         QRectF dstRect = bounds;
         if (imgAspect > boxAspect) {
             const qreal targetH = bounds.width() / imgAspect;

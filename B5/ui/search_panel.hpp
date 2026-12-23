@@ -1,3 +1,6 @@
+// 一次选择、进入、回溯可能是三个事件，所以步数不能直接当作节点数。
+// 实现细节见同目录 search_panel.cpp。
+
 #pragma once
 
 #include "model/assignment_result.hpp"

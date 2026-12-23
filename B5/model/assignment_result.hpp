@@ -1,3 +1,6 @@
+// taskToPerson 按任务存人，屏幕编号比数组下标大一。样例内部是 1、0、2，界面显示 2、1、3。
+// 先看 status 确认搜索完成，再看费用。取消时即使曾找到方案，也不能断言它最优。
+
 #pragma once
 
 #include <cstddef>
@@ -39,6 +42,8 @@ enum class PruneReason {
 
 // 一次可解释的搜索事件：保存当前费用、下界、剪枝原因、当前分配路径和累计统计。
 // path 是从任务 0 开始的任务到人员（0-based）分配前缀，长度与 depth 一致。
+// 一次选人和真正进入这个节点是两个动作。同一个候选可能被剪掉，根本不会进入递归。
+// 记录当时的费用和计数，才能在回放过去某一步时显示当时已经知道的结果。
 struct SearchEvent {
     SearchEventKind kind = SearchEventKind::EnterNode;
     SolveMode mode = SolveMode::BranchAndBoundDfs;

@@ -1,3 +1,6 @@
+// 逐行读文件时先保留临时结果。试着把最后一行时长写成 0，原名单应该还在。
+// 实现细节见同目录 customer_input.cpp。
+
 #pragma once
 
 #include "../model/customer.hpp"

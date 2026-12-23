@@ -1,3 +1,6 @@
+// 沿 registerAccount 和 verifyAccount 对照看，改密还要先核对旧密码。
+// 实现细节见同目录 account_store.cpp。
+
 #pragma once
 
 #include <QSqlDatabase>

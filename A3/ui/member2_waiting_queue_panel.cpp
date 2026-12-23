@@ -1,3 +1,5 @@
+// 面板分别展示两队的快照。刷新界面不能调用出队，否则每次重画都会少一位客户。
+
 #include "member2_waiting_queue_panel.hpp"
 
 #include <QAbstractItemView>

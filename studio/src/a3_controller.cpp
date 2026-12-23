@@ -1,9 +1,13 @@
+// 这里连接 A3View 和银行核心。读入名单后先准备事件，再按时刻推进，最后由用户选择是否保存。
+
 #include "a3_controller.hpp"
 
 #include "input/customer_input.hpp"
 #include "records/customer_records.hpp"
 #include "records/database.hpp"
 #include "statistics/daily_statistics.hpp"
+
+#include "input_path.hpp"
 
 #include <QCoreApplication>
 #include <QDate>
@@ -13,19 +17,12 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <string>
 
 namespace studio {
 namespace {
-
-QString localPathFromInput(const QString& fileUrlOrPath) {
-    const QUrl url(fileUrlOrPath);
-    if (url.isLocalFile()) {
-        return url.toLocalFile();
-    }
-    return fileUrlOrPath;
-}
 
 QString formatAverageStay(const a3::CategoryStatistics& stats) {
     if (!stats.averageStayMinutes.has_value()) {
@@ -87,7 +84,7 @@ A3Controller::A3Controller(QObject* parent, const QString& dbPath, const QString
             authNoticeIsError_ = true;
         } else {
             databaseReady_ = true;
-            authNotice_ = QStringLiteral("已连接本地数据库（PBKDF2-HMAC-SHA256 · 600,000 次迭代）");
+            authNotice_ = QStringLiteral("请登录，首次使用可先注册。");
             authNoticeIsError_ = false;
         }
     }
@@ -147,6 +144,7 @@ void A3Controller::setBusinessDate(const QString& date) {
         return;
     }
     businessDate_ = date.trimmed();
+    discardFinishedRun();
     emit simulationChanged();
 }
 
@@ -159,6 +157,7 @@ void A3Controller::setGeneralWindowCount(int count) {
         return;
     }
     generalWindowCount_ = clamped;
+    discardFinishedRun();
     emit simulationChanged();
 }
 
@@ -171,6 +170,7 @@ void A3Controller::setSpecialWindowCount(int count) {
         return;
     }
     specialWindowCount_ = clamped;
+    discardFinishedRun();
     emit simulationChanged();
 }
 
@@ -203,6 +203,7 @@ int A3Controller::servedCount() const {
     return count;
 }
 
+// 窗口可能还没开始接客。开跑前用配置生成空窗，开始后从模拟器读每个窗口当前正在服务的人。
 QVariantList A3Controller::windows() const {
     QVariantList list;
     if (simulation_->prepared()) {
@@ -279,36 +280,30 @@ QVariantList A3Controller::windows() const {
     return list;
 }
 
-QVariantList A3Controller::generalQueue() const {
+// 画面需要从队首看到队尾，只读队列副本。取走一个节点会改变下一次叫号结果，不能用于刷新。
+QVariantList A3Controller::queueRows(const std::vector<a3::Customer>& customers) const {
     QVariantList list;
-    if (!simulation_->prepared()) {
-        return list;
-    }
-    for (const a3::Customer& c : simulation_->waitingQueue().generalCustomers()) {
+    for (const auto& customer : customers) {
         QVariantMap map;
-        map.insert(QStringLiteral("ticketText"), formatTicket(c.ticketNumber));
-        map.insert(QStringLiteral("name"), QString::fromStdString(c.name));
-        map.insert(QStringLiteral("arrivalText"), formatMinute(c.arrivalMinute));
+        map.insert(QStringLiteral("ticketText"), formatTicket(customer.ticketNumber));
+        map.insert(QStringLiteral("name"), QString::fromStdString(customer.name));
+        map.insert(QStringLiteral("arrivalText"), formatMinute(customer.arrivalMinute));
         list.append(map);
     }
     return list;
+}
+
+QVariantList A3Controller::generalQueue() const {
+    return simulation_->prepared() ? queueRows(simulation_->waitingQueue().generalCustomers())
+                                   : QVariantList{};
 }
 
 QVariantList A3Controller::specialQueue() const {
-    QVariantList list;
-    if (!simulation_->prepared()) {
-        return list;
-    }
-    for (const a3::Customer& c : simulation_->waitingQueue().specialCustomers()) {
-        QVariantMap map;
-        map.insert(QStringLiteral("ticketText"), formatTicket(c.ticketNumber));
-        map.insert(QStringLiteral("name"), QString::fromStdString(c.name));
-        map.insert(QStringLiteral("arrivalText"), formatMinute(c.arrivalMinute));
-        list.append(map);
-    }
-    return list;
+    return simulation_->prepared() ? queueRows(simulation_->waitingQueue().specialCustomers())
+                                   : QVariantList{};
 }
 
+// 运行中按办结顺序追加。最终结果按号码排序，便于和保存后的记录逐行核对。
 const std::vector<a3::ServiceRecord>& A3Controller::simulationRecords() const {
     if (hasSimResult_) {
         return lastResult_.records;
@@ -325,6 +320,7 @@ QVariantList A3Controller::savedRecordsList() const {
     return list;
 }
 
+// 注册只负责创建账号。等用户再登录成功，才让页面显示营业厅和个人资料。
 bool A3Controller::registerUser(const QString& username, const QString& password,
                                 const QString& confirmation) {
     if (!databaseReady_ || !accountStore_) {
@@ -418,20 +414,7 @@ void A3Controller::logout() {
 }
 
 QString A3Controller::resolveSampleCsvPath() const {
-    const QString appDir = QCoreApplication::applicationDirPath();
-    const QStringList candidates = {
-        QDir(appDir).filePath(QStringLiteral("data/customers.csv")),
-        QDir(appDir).filePath(QStringLiteral("a3_data/customers.csv")),
-        QStringLiteral("A3/data/customers.csv"),
-        QStringLiteral("../A3/data/customers.csv"),
-        QStringLiteral("data/customers.csv"),
-    };
-    for (const QString& candidate : candidates) {
-        if (QFileInfo::exists(candidate)) {
-            return candidate;
-        }
-    }
-    return QString();
+    return samplePath(QStringLiteral("A3"), QStringLiteral("customers.csv"));
 }
 
 bool A3Controller::loadSampleCustomers() {
@@ -445,16 +428,19 @@ bool A3Controller::loadSampleCustomers() {
     return importCsvFile(path);
 }
 
+// 从文件对话框得到路径，转为输入流交给纯 C++ 解析。文件读不出和内容错误分别给出提示。
 bool A3Controller::importCsvFile(const QString& fileUrlOrPath) {
     const QString localPath = localPathFromInput(fileUrlOrPath);
-    std::ifstream file(localPath.toStdString());
+    std::ifstream file(std::filesystem::u8path(localPath.toStdString()));
     if (!file.is_open()) {
         inputNotice_ = QStringLiteral("无法打开 CSV 文件：%1").arg(localPath);
         inputNoticeIsError_ = true;
         emit customersChanged();
         return false;
     }
-    std::vector<a3::Customer> imported = customers_;
+    // 实际显示的名单在控制器里。读取失败时只更新错误提示并返回，成功才替换名单。
+    // 换了输入，已经完成的旧模拟也要作废，否则新名单上会挂着旧统计。
+    std::vector<a3::Customer> imported;
     std::string error;
     if (!a3::importCustomersCsv(file, imported, error)) {
         inputNotice_ = QString::fromStdString(error);
@@ -463,6 +449,7 @@ bool A3Controller::importCsvFile(const QString& fileUrlOrPath) {
         return false;
     }
     customers_ = std::move(imported);
+    discardFinishedRun();
     inputNotice_ = QStringLiteral("已导入 %1 位客户（%2）。")
                        .arg(customers_.size())
                        .arg(QFileInfo(localPath).fileName());
@@ -472,7 +459,7 @@ bool A3Controller::importCsvFile(const QString& fileUrlOrPath) {
 }
 
 bool A3Controller::generateRandomCustomers(int count) {
-    std::vector<a3::Customer> generated = customers_;
+    std::vector<a3::Customer> generated;
     std::string error;
     if (!a3::generateCustomers(count, generated, error)) {
         inputNotice_ = QString::fromStdString(error);
@@ -481,6 +468,7 @@ bool A3Controller::generateRandomCustomers(int count) {
         return false;
     }
     customers_ = std::move(generated);
+    discardFinishedRun();
     inputNotice_ =
         QStringLiteral("已随机生成 %1 位客户（到达时间 08:00–19:59）。").arg(customers_.size());
     inputNoticeIsError_ = false;
@@ -488,6 +476,7 @@ bool A3Controller::generateRandomCustomers(int count) {
     return true;
 }
 
+// 表单里时长可以留空，所以先按字符串读取。只有真的填了数字才设置可选时长。
 bool A3Controller::addCustomer(const QString& name, int arrivalMinute, bool isSpecial,
                                const QString& fixedMinutesText) {
     a3::Customer customer;
@@ -508,6 +497,7 @@ bool A3Controller::addCustomer(const QString& name, int arrivalMinute, bool isSp
         customer.fixedServiceMinutes = minutes;
     }
 
+    // 手工输入也先过统一的客户校验。错误直接留在表单里，不会多出一名不合格的客户。
     std::string error;
     if (!a3::validateCustomer(customer, error)) {
         inputNotice_ = QString::fromStdString(error);
@@ -516,6 +506,7 @@ bool A3Controller::addCustomer(const QString& name, int arrivalMinute, bool isSp
         return false;
     }
     customers_.push_back(std::move(customer));
+    discardFinishedRun();
     inputNotice_ = QStringLiteral("已添加客户「%1」，当前共 %2 位。")
                        .arg(name.trimmed())
                        .arg(customers_.size());
@@ -524,11 +515,14 @@ bool A3Controller::addCustomer(const QString& name, int arrivalMinute, bool isSp
     return true;
 }
 
+// 删除前先检查行号是否落在名单里。删除一个人后，后面的人依次往前挪，原来的行号可能已经换人。
+// 若要批量删，不能用失效的迭代器继续往后走。当前代码每次只删除选中的一行。
 void A3Controller::removeCustomer(int index) {
     if (index < 0 || static_cast<std::size_t>(index) >= customers_.size()) {
         return;
     }
     customers_.erase(customers_.begin() + index);
+    discardFinishedRun();
     inputNotice_ = QStringLiteral("已移除所选客户，当前剩余 %1 位。").arg(customers_.size());
     inputNoticeIsError_ = false;
     emit customersChanged();
@@ -536,22 +530,27 @@ void A3Controller::removeCustomer(int index) {
 
 void A3Controller::clearCustomers() {
     customers_.clear();
+    discardFinishedRun();
     inputNotice_ = QStringLiteral("已清空当前客户列表。");
     inputNoticeIsError_ = false;
     emit customersChanged();
 }
 
-bool A3Controller::startSimulation() {
-    simTimer_.stop();
-
+// 动画、单步和一键完成都从这里读取同一组参数，区别只是何时调用 step。
+a3::SimulationRequest A3Controller::simulationRequest() const {
     a3::SimulationRequest request;
     request.businessDate = businessDate_.toStdString();
     request.customers = customers_;
     request.config.generalWindowCount = generalWindowCount_;
     request.config.specialWindowCount = specialWindowCount_;
+    return request;
+}
+
+bool A3Controller::startSimulation() {
+    simTimer_.stop();
 
     std::string error;
-    if (!simulation_->prepare(request, error)) {
+    if (!simulation_->prepare(simulationRequest(), error)) {
         simStatusText_ = QStringLiteral("无法启动模拟：%1").arg(QString::fromStdString(error));
         simRunning_ = false;
         simPaused_ = false;
@@ -583,7 +582,7 @@ bool A3Controller::startSimulation() {
     simRunning_ = true;
     simPaused_ = false;
     simFinished_ = false;
-    simStatusText_ = QStringLiteral("模拟进行中：按「先办结 → 再入队 → 最后叫号」逐分钟推进。");
+    simStatusText_ = QStringLiteral("模拟中。同一分钟先办结，再入队，最后叫号。");
 
     // 若 08:00 就有事件，立即处理第 0 分钟让界面马上呈现开场变化。
     const auto firstEvent = simulation_->nextEventMinute();
@@ -627,11 +626,13 @@ void A3Controller::togglePauseSimulation() {
     } else {
         simPaused_ = true;
         simTimer_.stop();
-        simStatusText_ = QStringLiteral("模拟已暂停，可点击「单步推进」观察下一个事件时间点。");
+        simStatusText_ = QStringLiteral("模拟已暂停，可点击「单步」观察下一个事件时间点。");
     }
     emit simulationChanged();
 }
 
+// 第一次点单步要先建一轮新模拟。样例第一个事件就在开门时，所以启动后立刻暂停在 08:00。
+// 以后每点一次处理下一个事件时刻。08:01 的两个人同一步入队，按钮不需要点两次。
 bool A3Controller::stepSimulation() {
     if (!simulation_->prepared() || simulation_->finished()) {
         if (!simRunning_ && !simFinished_) {
@@ -650,6 +651,7 @@ bool A3Controller::stepSimulation() {
         return false;
     }
 
+    // 单步前先停住自动播放。调用核心后直接读取它刚处理完的时刻，因此一次点击可能跨过好几分钟。
     simTimer_.stop();
     simPaused_ = true;
     std::string error;
@@ -680,16 +682,11 @@ bool A3Controller::stepSimulation() {
     return true;
 }
 
+// 已经单步到一半时要接着跑，不能再 prepare 一次，否则之前的等待和随机时长都会丢失。
 bool A3Controller::runToCompletion() {
     if (!simulation_->prepared() || simFinished_) {
-        a3::SimulationRequest request;
-        request.businessDate = businessDate_.toStdString();
-        request.customers = customers_;
-        request.config.generalWindowCount = generalWindowCount_;
-        request.config.specialWindowCount = specialWindowCount_;
-
         std::string error;
-        if (!simulation_->prepare(request, error)) {
+        if (!simulation_->prepare(simulationRequest(), error)) {
             simStatusText_ = QStringLiteral("无法运行模拟：%1").arg(QString::fromStdString(error));
             emit simulationChanged();
             return false;
@@ -722,6 +719,13 @@ bool A3Controller::runToCompletion() {
     return true;
 }
 
+// 改了名单或配置后，旧结果不再对应屏幕上的输入。已入库的记录不受影响。
+void A3Controller::discardFinishedRun() {
+    if (simFinished_ || hasSimResult_) {
+        resetSimulation();
+    }
+}
+
 void A3Controller::resetSimulation() {
     simTimer_.stop();
     simulation_ = std::make_unique<a3::BankSimulation>();
@@ -740,6 +744,7 @@ void A3Controller::resetSimulation() {
     emit simCanvasUpdated();
 }
 
+// 定时器负责让显示时钟走动，下一事件尚未到达时不改变队伍。真正取事件的仍是核心的 step。
 void A3Controller::onSimulationTick() {
     if (!simRunning_ || simPaused_ || simulation_->finished()) {
         simTimer_.stop();
@@ -760,6 +765,8 @@ void A3Controller::onSimulationTick() {
     }
 
     // 两个事件间隔过大时自动快进，既保留逐分钟动画又不会在空档分钟卡顿。
+    // 屏幕时间可以一分一分向前走，到了没有业务变化的空档还能快进。
+    // 这条提前返回的路只刷新显示。真正的窗口和队伍变化仍由下面的 step 处理。
     if (displayMinute_ + 1 < *nextEvent) {
         const int gap = *nextEvent - displayMinute_;
         displayMinute_ += gap > 12 ? std::max(1, gap / 4) : 1;
@@ -797,6 +804,7 @@ void A3Controller::onSimulationTick() {
     emit simCanvasUpdated();
 }
 
+// 界面用的是本轮已办完的客户。保存之后的记录页按选中营业日重新查库，不读动画中的半成品。
 void A3Controller::refreshSimSummary() {
     const a3::DailyStatistics stats =
         a3::computeDailyStatistics(simulationRecords(), businessDate_.toStdString());
@@ -808,13 +816,20 @@ void A3Controller::refreshSimSummary() {
 
 int A3Controller::existingRecordCountForSimDate() {
     if (!databaseReady_ || !hasSimResult_) {
-        return 0;
+        return -1;
     }
     QString error;
     const auto count = a3::countRecordsByDate(database_, lastResult_.businessDate, error);
-    return count.value_or(0);
+    // 查询失败与当天没有记录含义不同。前者必须阻止覆盖，不能跳过确认。
+    if (!count.has_value()) {
+        simStatusText_ = QStringLiteral("无法核对当日记录，已停止保存。%1").arg(error);
+        emit simulationChanged();
+        return -1;
+    }
+    return *count;
 }
 
+// 用户同意覆盖之后才到这里。传给数据库的是完成当时保留的营业日和记录，不能临时拼一批新的。
 bool A3Controller::saveSimulationResult() {
     if (!databaseReady_) {
         recordNotice_ = QStringLiteral("数据库尚未打开，无法保存。");
@@ -828,6 +843,8 @@ bool A3Controller::saveSimulationResult() {
         emit recordsChanged();
         return false;
     }
+    // 这里传给数据库的是模拟完成时保留下来的日期和记录。表单后来显示什么不能改变这一批数据。
+    // 保存失败沿原路返回，成功才重新查询更新后的记录。
     QString error;
     if (!a3::replaceRecordsForDate(database_, lastResult_.businessDate, lastResult_.records,
                                    error)) {
@@ -841,7 +858,7 @@ bool A3Controller::saveSimulationResult() {
     refreshBusinessDates();
     selectedDate_ = savedDate;
     refreshSavedRecords(savedDate);
-    recordNotice_ = QStringLiteral("已通过原子事务保存 %1 共 %2 条记录。")
+    recordNotice_ = QStringLiteral("已保存 %1 的 %2 条记录。")
                         .arg(savedDate)
                         .arg(lastResult_.records.size());
     recordNoticeIsError_ = false;
@@ -868,6 +885,7 @@ void A3Controller::refreshBusinessDates() {
     if (selectedDate_.isEmpty() || !businessDates_.contains(selectedDate_)) {
         selectedDate_ = businessDates_.isEmpty() ? businessDate_ : businessDates_.front();
     }
+    // 保存后从数据库重新获取当天的记录和统计，确保列表、指标与时间轴来自同一批数据。
     refreshSavedRecords(selectedDate_);
     emit recordsChanged();
 }
@@ -908,6 +926,7 @@ void A3Controller::refreshSavedRecords(const QString& date) {
     emit savedCanvasUpdated();
 }
 
+// 输入框可以写 005 或 5。先解析成同一个整数，再用当前营业日缩小查询范围。
 bool A3Controller::searchTicket(const QString& ticketText) {
     if (!databaseReady_) {
         recordNotice_ = QStringLiteral("数据库尚未就绪。");
@@ -965,9 +984,12 @@ bool A3Controller::updateRecordItem(int ticketNumber, const QString& name, bool 
     updated.ticketNumber = ticketNumber;
     updated.name = name.trimmed().toStdString();
     updated.serviceType = isSpecial ? a3::ServiceType::Special : a3::ServiceType::General;
+    // 更正后按结束减开始重新计算办理时长。开始和结束改了，旧时长就不能继续用。
+    // 数据库更新成功后重读当天记录，重新算分类平均数，不会倒回去改变这天的叫号顺序。
     updated.arrivalMinute = arrivalMinute;
     updated.startMinute = startMinute;
     updated.endMinute = endMinute;
+    // 用户只填三个时间。时长从结束减开始推出来，避免同一条记录有两套互相矛盾的数字。
     updated.serviceMinutes = endMinute - startMinute;
 
     QString error;

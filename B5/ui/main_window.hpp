@@ -1,3 +1,6 @@
+// 工作台有相同的交接过程，入口在 B5Controller。两边使用同一个求解器。
+// 实现细节见同目录 main_window.cpp。
+
 #pragma once
 
 #include "model/assignment_result.hpp"

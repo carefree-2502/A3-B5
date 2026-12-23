@@ -1,3 +1,5 @@
+// 先用小矩阵枚举作参照，再比较四种策略的费用。固定矩阵还能核对各自的展开与剪枝数。
+
 // B5 最佳任务分配方案独立单元测试：验证一维向量二维矩阵、输入校验、四种状态空间树策略与输出格式。
 
 #include "input/cost_input.hpp"
@@ -110,7 +112,7 @@ void testCostMatrixOneDimensionalLayout() {
     CHECK(guarded.at(1, 1) == 40);
 }
 
-// 场景 2：验证官方 4x3 样例（B5/data/assignment.txt）的最优解与四种搜索策略精确节点数。
+// 场景 2：验证固定 4x3 样例（B5/data/assignment.txt）的最优解与四种搜索策略精确节点数。
 void testOfficialSampleAndPruningProgression() {
     b5::CostMatrix matrix;
     std::string errorMessage;
@@ -231,6 +233,8 @@ void testDifferentialRandomMatrices() {
             }
         }
 
+        // 同一张表交给四种策略，先分别查人选是否合法，再比较费用。两份不同分配可以同样便宜。
+        // 几种算法共用矩阵和下标函数，还需要另用手算或独立枚举排除共同错误。
         const auto naive = b5::solveAssignment(matrix, b5::SolveMode::NaiveDfs);
         const auto prune = b5::solveAssignment(matrix, b5::SolveMode::CostPrunedDfs);
         const auto bnb = b5::solveAssignment(matrix, b5::SolveMode::BranchAndBoundDfs);

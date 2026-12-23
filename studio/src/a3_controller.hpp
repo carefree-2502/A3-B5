@@ -1,3 +1,6 @@
+// 沿 stepSimulation 看一次单步，沿 saveSimulationResult 看一次写库。显示时钟和计算用的事件时刻要分清。
+// 实现细节见同目录 a3_controller.cpp。
+
 #pragma once
 
 #include "account/account_store.hpp"
@@ -177,6 +180,9 @@ signals:
 
 private:
     void onSimulationTick();
+    a3::SimulationRequest simulationRequest() const;
+    QVariantList queueRows(const std::vector<a3::Customer>& customers) const;
+    void discardFinishedRun();
     void refreshSimSummary();
     void refreshSavedRecords(const QString& date);
     void updateTimerInterval();

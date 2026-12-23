@@ -1,3 +1,6 @@
+// 图标按种类选择画法。插图先计算源图和目标区域的比例，再决定完整显示还是裁去边缘。
+// 相关接口：StudioEmblem、kind、setKind。
+
 #pragma once
 
 #include <QColor>
@@ -9,7 +12,6 @@ namespace studio {
 
 // 品牌与组员分工矢量图标（纯 C++ QPainter 抗锯齿绘制）：
 // - "brand"：原创几何节点分叉与队列基座标识（非星芒形态）；
-// - "input" / "queue" / "engine" / "records" / "matrix" / "tree" / "bench" / "core"：极简细线条徽标。
 class StudioEmblem : public QQuickPaintedItem {
     Q_OBJECT
     Q_PROPERTY(QString kind READ kind WRITE setKind NOTIFY kindChanged)
@@ -35,7 +37,6 @@ private:
     QColor strokeColor_ = QColor(QStringLiteral("#D97757"));
 };
 
-// 圆角编辑插画画布（纯 C++ QPainter 高品质缩放与抗锯齿圆角裁剪）：
 // 支持 cover（铺满裁剪）与 contain（完整居中适配）两种模式，供轮播卡片与灯箱大图复用。
 class EditorialImage : public QQuickPaintedItem {
     Q_OBJECT

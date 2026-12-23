@@ -1,3 +1,6 @@
+// 命令行、图形版和工作台共同调用 solveAssignment。传入样例路径和 --mode all 可复核四种策略。
+// 先看 main 如何选输入，再看 executeAndPrint 如何把同一矩阵传给求解器。
+
 #include "input/cost_input.hpp"
 #include "model/assignment_result.hpp"
 #include "model/cost_matrix.hpp"
@@ -74,6 +77,7 @@ bool isAllModeText(const std::string& text) {
     return lower == "all";
 }
 
+// 先解析参数，再决定读文件还是读标准输入。算法名称集中交给求解器解析，避免不同入口认不同缩写。
 bool parseArguments(int argc, char* argv[], CliOptions& options, std::string& errorMessage) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -139,6 +143,7 @@ std::string resolveDefaultSamplePath(const char* argv0) {
     return "data/assignment.txt";
 }
 
+// 选择 all 时轮流运行四种策略。这里显示的是实际求解统计，不包含工作台事件回放的时间。
 void executeAndPrint(const b5::CostMatrix& matrix,
                      const CliOptions& options,
                      bool showMatrix) {

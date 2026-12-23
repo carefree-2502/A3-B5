@@ -1,3 +1,5 @@
+// 从表格获得输入快照，再检查结果展示。编辑锁定和无效输入都要在界面上验证。
+
 #include "solver/assignment_solver.hpp"
 #include "ui/cost_input_page.hpp"
 #include "ui/result_page.hpp"

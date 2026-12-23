@@ -1,3 +1,6 @@
+// 改动输入前先看是否正在模拟，避免同一轮中途换掉名单。
+// 实现细节见同目录 customer_input_page.cpp。
+
 #pragma once
 
 #include "../model/customer.hpp"

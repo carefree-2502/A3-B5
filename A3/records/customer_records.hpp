@@ -1,3 +1,6 @@
+// 同日更换整批记录时，旧的五条可能变成三条。只逐条更新会多留下两位客户。
+// 实现细节见同目录 customer_records.cpp。
+
 #pragma once
 
 #include "../model/record.hpp"

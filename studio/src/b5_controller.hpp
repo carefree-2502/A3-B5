@@ -1,3 +1,6 @@
+// 回放只移动事件位置。性能对比会重新运行算法，并关闭事件记录以免把绘图准备工作计入耗时。
+// 实现细节见同目录 b5_controller.cpp。
+
 #pragma once
 
 #include "model/assignment_result.hpp"
@@ -45,6 +48,7 @@ class B5Controller final : public QObject {
     Q_PROPERTY(QStringList unassignedPersons READ unassignedPersons NOTIFY solveChanged)
 
     // 搜索回放状态
+    Q_PROPERTY(bool hasRecordedPrune READ hasRecordedPrune NOTIFY solveChanged)
     Q_PROPERTY(bool replayPlaying READ replayPlaying NOTIFY replayChanged)
     Q_PROPERTY(int replayStep READ replayStep NOTIFY replayChanged)
     Q_PROPERTY(int replayTotalSteps READ replayTotalSteps NOTIFY replayChanged)
@@ -128,6 +132,9 @@ public:
 
     // 求解与回放操作
     Q_INVOKABLE bool startSolve();
+    Q_INVOKABLE bool startSampleReplay();
+    bool hasRecordedPrune() const;
+    Q_INVOKABLE void seekNextPrune();
     Q_INVOKABLE void cancelSolve();
     Q_INVOKABLE void playReplay();
     Q_INVOKABLE void pauseReplay();
@@ -151,6 +158,7 @@ signals:
 
 private:
     std::optional<b5::CostMatrix> buildMatrixSnapshot(QString& error) const;
+    void clearSearch();
     void invalidateResults(const QString& reason);
     void finishSolve(const b5::AssignmentResult& result, b5::SolveMode mode);
     void updateReplayProjection();

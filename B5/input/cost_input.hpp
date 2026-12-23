@@ -1,3 +1,6 @@
+// 一行少一个数要当场报错，不能从下一行借，否则后面每一项的人员和任务都会错位。
+// 实现细节见同目录 cost_input.cpp。
+
 #pragma once
 
 #include "model/cost_matrix.hpp"

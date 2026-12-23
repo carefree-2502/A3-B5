@@ -1,9 +1,10 @@
+// 首页的两个入口分别打开当前矩阵和重新装入样例。讲解自定义数据时用前者，以免替换当前输入。
+
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Studio.Canvas 1.0
 
-// 首页：暖纸编辑排版，整合登录与快速入口、编辑手绘轮播灯箱、2×2 四人组员分工网格、设计文档与工作记录页脚。
 ScrollView {
     id: root
     clip: true
@@ -21,22 +22,20 @@ ScrollView {
     property int divisionTab: 0 // 0 = A3 银行业务模拟（4人）, 1 = B5 最佳任务分配（4人）
     property int expandedDocIndex: -1
 
-    // 供顶栏判断是否已向下滚动以显示发丝分割线。
     readonly property real scrollY: contentItem ? contentItem.contentY : 0
 
-    // 首屏轮播灯箱插画数据（暖纸墨线编辑插画，覆盖数据结构、搜索剪枝、银行账户与开发流程）
     readonly property var gallerySlides: [
         {
             tag: "数据结构示意图",
             shortTitle: "链表队列与事件链",
-            title: "手写链表队列与离散事件链",
-            caption: "A3 禁用 STL 队列容器：手写双链表 WaitingQueue 连续发号，有序链表 EventList 按分钟推进。",
+            title: "谁先到，谁先办理？",
+            caption: "两类客户分别排队，共用一套号码。每到一个事件时刻，先办结，再取号，最后分配窗口。",
             image: "qrc:/qt/qml/Studio/assets/slide_01_queue_ds.jpg",
             paperColor: "#EDE6D8",
             highlights: [
-                "WaitingQueue 以节点与指针手写一般/特殊两条单链表，析构清空无泄漏",
-                "EventList 严格维护同分钟内先办结、再到达入队、最后叫号顺序",
-                "特殊窗口优先服务特殊队列，队列为空时自动兜底接管一般业务"
+                "WaitingQueue 用两条单链表排队，从队尾加入，从队首取出",
+                "EventList 按时间排序，同一分钟先处理办结事件",
+                "特殊窗口先叫特殊客户，特殊队列为空时也能叫一般客户"
             ],
             ctaLabel: "进入 A3 营业厅模拟",
             actionKind: "a3",
@@ -46,14 +45,14 @@ ScrollView {
         {
             tag: "算法搜索示意图",
             shortTitle: "状态空间树与剪枝",
-            title: "状态空间搜索树与分支限界剪枝",
-            caption: "以单块一维 std::vector<int> 映射二维费用矩阵，借动态列最小下界 g + h ≥ best 实时剪枝。",
+            title: "哪些分配可以提前排除？",
+            caption: "如果已花的费用加上剩余任务的最低估计，已经赶不上当前方案，就不用再往下试。",
             image: "qrc:/qt/qml/Studio/assets/slide_02_search_tree.jpg",
             paperColor: "#DCE2D8",
             highlights: [
                 "CostMatrix 连续一维存储，按行主序 index = person × cols + task 读写",
-                "同场对比朴素 DFS、上界剪枝、动态下界分支限界与 Best-First A*",
-                "官方 4×3 样例展开节点由 41 降至 9，精准求得最低总费用 9"
+                "对比朴素 DFS、上界剪枝、动态下界分支限界与 Best-First A*",
+                "4×3 样例最低费用为 9，朴素搜索展开 41 个节点，分支限界展开 9 个"
             ],
             ctaLabel: "一键演示 B5 剪枝树",
             actionKind: "b5_demo",
@@ -62,15 +61,15 @@ ScrollView {
         },
         {
             tag: "银行账户简笔画",
-            shortTitle: "加密账号与多窗流转",
-            title: "加密账户体系、多窗口办理与事务落库",
-            caption: "PBKDF2 60 万次迭代守护本地账号，3+1 动态柜台协同接待客户并单事务写入 SQLite 账本。",
+            shortTitle: "账号与营业记录",
+            title: "同一天保存两次会怎样？",
+            caption: "确认覆盖后，系统在一次事务里替换当天记录。写入失败时，可以保留上一次的结果。",
             image: "qrc:/qt/qml/Studio/assets/slide_03_bank_account.jpg",
             paperColor: "#EFE4D8",
             highlights: [
-                "AccountStore 注册与改密均生成独立随机盐，哈希密文持久化落盘",
+                "每次注册或改密都生成新盐，数据库只保存盐、参数和密码派生值",
                 "客户支持手工录入、CSV 批量导入与随机生成，拦截越界时间与时长",
-                "同日重存自动弹出覆盖确认，任一写入异常整事务回滚保护原数据"
+                "用营业日和取号编号定位一条记录，修改后重新计算平均逗留时间"
             ],
             ctaLabel: "进入 A3 客户录入",
             actionKind: "a3",
@@ -79,15 +78,15 @@ ScrollView {
         },
         {
             tag: "开发流程简笔画",
-            shortTitle: "四人分支与门禁交付",
-            title: "四人并行开发、代码门禁与双平台交付",
-            caption: "独立主题分支经 Pull Request 合入主仓，自动触发风格门禁、14 组 CTest 与 Release 打包。",
+            shortTitle: "集成与测试",
+            title: "如何检查两个版本的计算结果？",
+            caption: "独立程序和 Studio 共用计算代码。我们用相同的输入核对叫号顺序、最低费用和搜索节点数。",
             image: "qrc:/qt/qml/Studio/assets/slide_04_dev_workflow.jpg",
             paperColor: "#E3E5E0",
             highlights: [
-                "四位成员围绕公共 C++17 头文件契约并行开发，接口解耦零冲突",
+                "先用小样例测试各个模块，再把输入、计算和显示连起来",
                 "style_gate.py 校验 UTF-8、简体中文注释及 A3 手写数据结构红线",
-                "GitHub Actions 在 Ubuntu 与 Windows 双平台持续构建并产出安装包"
+                "在 Ubuntu 和 Windows 上检查构建和测试结果"
             ],
             ctaLabel: "打开 GitHub CI 流水线",
             actionKind: "url",
@@ -133,8 +132,8 @@ ScrollView {
             module: "a3",
             tab: 1,
             items: [
-                "手写节点与指针双链表 WaitingQueue",
-                "严禁 STL 队列替代，析构与清空无泄漏",
+                "两条单向链表组成 WaitingQueue",
+                "取走最后一人时同时清空头尾指针",
                 "从 001 连续发号与特殊窗口优先叫号规则",
                 "等候队列实时面板与完整队列单元测试"
             ]
@@ -180,7 +179,7 @@ ScrollView {
             tab: 0,
             items: [
                 "实现费用矩阵表格编辑，实时校验 n ≥ m > 0 与非负整数",
-                "支持加载官方 4×3 样例、文件导入与可复现随机矩阵",
+                "支持加载 4×3 样例、文件导入与可复现随机矩阵",
                 "求解期间自动锁定编辑，改动矩阵同步通知清除旧结果",
                 "交付分配结果页，呈现单项费用、最优总费用与未分配人员"
             ]
@@ -194,8 +193,8 @@ ScrollView {
             module: "b5",
             tab: 1,
             items: [
-                "扩展 SolveOptions 受控入口与节点粒度取消检查语义",
-                "记录选人、回溯、发现更优与上下界剪枝可解释事件流",
+                "通过 SolveOptions 传入取消检查和事件设置",
+                "记录选人、回溯、剪枝和更新最优解的过程",
                 "撰写四策略时间/空间复杂度与节点统计口径设计文档",
                 "实现搜索过程回放面板及控制接口/UI 自动化回归单测"
             ]
@@ -218,7 +217,7 @@ ScrollView {
         {
             code: "04",
             emblem: "core",
-            role: "成员 4 · 核心算法与工程基座",
+            role: "成员 4 · 核心算法与构建",
             handle: "@puresky271",
             cta: "矩阵与求解 ↗",
             module: "b5",
@@ -236,27 +235,27 @@ ScrollView {
         {
             title: "项目全局系统架构图与技术栈总览（docs/ARCHITECTURE.md）",
             path: "docs/ARCHITECTURE.md",
-            summary: "以四层架构图全景呈现 A3-B5 Studio（Qt 6 Quick + C++17 矢量画布）、独立交付端、A3/B5 双核心内核、PBKDF2 与 SQLite 事务存储及双平台 CI/CD 质量门禁，并给出完整技术栈、跨层复用边界与目录拓扑表。"
+            summary: "Studio 与独立程序如何共用算法、数据库和测试。"
         },
         {
             title: "A3 银行业务模拟规格与手写数据结构约定（README.md）",
             path: "README.md",
-            summary: "完整定义了 08:00 至 20:00 营业规则、一般业务 1–5 分钟与特殊业务 1–15 分钟时长约束、手写双链表 WaitingQueue 与有序事件链表 EventList 的数据结构红线、PBKDF2-HMAC-SHA256 60 万次迭代账号存储、同日原子事务覆盖回滚策略，以及 001–005 固定样例的验算标准（一般 3 人均留 3.67 分钟、特殊 2 人均留 14.50 分钟）。"
+            summary: "营业时间、窗口规则和五位客户的手算结果。"
         },
         {
             title: "B5 最佳任务分配方案与四策略状态空间树（B5/README.md）",
             path: "B5/README.md",
-            summary: "说明基于 STL 单块一维 std::vector<int> 行主序映射的 CostMatrix 设计，对比朴素 DFS（41 节点）、上界剪枝（展开 13 / 剪枝 14）、动态列最小下界分支限界（展开 9 / 剪枝 8）与 Best-First A*（出队 4 / 生成 10）在官方 4×3 样例上求得最优总费用 9 的搜索行为，并规范跨模块接口契约。"
+            summary: "从费用矩阵到最优方案，核对四种算法的节点数。"
         },
         {
             title: "B5 求解控制接口、事件语义与复杂度分析（B5/docs/member2_search_design.md）",
             path: "B5/docs/member2_search_design.md",
-            summary: "详细阐述 SolveStatus、SearchEventKind、PruneReason 与 SolveOptions 的线程与取消语义，统一 expandedNodes、prunedBranches 与 generatedNodes 统计口径，并给出四种状态空间树策略在最坏情况下的时间与空间复杂度推导，直接支撑课程性能对比报告。"
+            summary: "查看取消检查、回放事件和时间、空间复杂度。"
         },
         {
             title: "团队协作流程、代码风格门禁与 CI/CD 流水线（CONTRIBUTING.md）",
             path: "CONTRIBUTING.md",
-            summary: "规定上游主仓 carefree-2502/A3-B5 的主题分支与 Pull Request 评审流程，说明 style_gate.py 门禁对 UTF-8 无 BOM、简体中文注释及手写数据结构禁令的自动校验，以及 GitHub Actions 在 Ubuntu 与 Windows 上同时验证 C++17 独立单测与 Qt 6 CMake 构建的完整链路。"
+            summary: "如何在本地构建工程、运行测试和提交修改。"
         }
     ]
 
@@ -276,7 +275,6 @@ ScrollView {
         spacing: 0
 
         // ============================================================
-        // 第一幕：开屏主视觉 — 左侧登录与直达入口 + 右侧编辑手绘轮播灯箱
         // ============================================================
         Item {
             Layout.fillWidth: true
@@ -300,7 +298,7 @@ ScrollView {
 
                     Text {
                         Layout.fillWidth: true
-                        text: "推演秩序，求解最优"
+                        text: "排队与分配"
                         color: Theme.inkPrimary
                         font.family: Theme.serifFamily
                         font.pixelSize: 44
@@ -311,7 +309,7 @@ ScrollView {
 
                     Text {
                         Layout.fillWidth: true
-                        text: "面向 A3 银行排队模拟与 B5 任务分配的 C++17 可视化工作台"
+                        text: "客户为什么要等？怎样分配任务才最省钱？"
                         color: Theme.inkSecondary
                         font.family: Theme.fontFamily
                         font.pixelSize: 15
@@ -341,7 +339,7 @@ ScrollView {
                                 Layout.fillWidth: true
                                 implicitHeight: 42
                                 variant: "secondary"
-                                text: "直接进入 B5 最佳任务分配"
+                                text: "B5　编辑费用矩阵"
                                 onClicked: root.openB5Module(0)
                             }
 
@@ -349,12 +347,9 @@ ScrollView {
                                 Layout.fillWidth: true
                                 implicitHeight: 42
                                 variant: "secondary"
-                                text: "一键演示 B5 分支限界剪枝树"
+                                text: "用 4×3 样例查看剪枝过程"
                                 onClicked: {
-                                    b5Controller.loadSampleMatrix()
-                                    b5Controller.setSolveMode(2)
-                                    b5Controller.startSolve()
-                                    root.openB5Module(1)
+                                    if (b5Controller.startSampleReplay()) root.openB5Module(1)
                                 }
                             }
 
@@ -365,7 +360,7 @@ ScrollView {
                                 spacing: 12
                                 Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
                                 Text {
-                                    text: a3Controller.loggedIn ? "已登录 A3 系统账号" : "或登录 A3 系统账号"
+                                    text: a3Controller.loggedIn ? "已登录 A3 系统账号" : "A3　登录办理业务"
                                     color: Theme.inkMuted
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 13
@@ -431,7 +426,7 @@ ScrollView {
                                     Layout.fillWidth: true
                                     implicitHeight: 44
                                     variant: "primary"
-                                    text: root.registerMode ? "注册账号并加密落库" : "登录进入 A3 银行业务模拟"
+                                    text: root.registerMode ? "注册本机账号" : "登录进入 A3 银行业务模拟"
                                     onClicked: {
                                         if (root.registerMode) {
                                             if (a3Controller.registerUser(heroUsername.text, heroPassword.text, heroConfirm.text)) {
@@ -529,7 +524,7 @@ ScrollView {
                         Layout.topMargin: 4
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
-                        text: "纯 C++17 核心内核 · 14 组 CTest 自动化验证 · 本地 SQLite 持久化"
+                        text: "A3 数据保存在本机，B5 无需登录"
                         color: Theme.inkMuted
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
@@ -559,7 +554,6 @@ ScrollView {
                         anchors.margins: 10
                         spacing: 0
 
-                        // 上半部：4 张编辑墨线插画平滑淡入淡出舞台
                         Item {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 404
@@ -644,7 +638,7 @@ ScrollView {
                                 contentItem: Text {
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
-                                    text: "⤢"
+                                    text: "+"
                                     color: (zoomBtn.down || zoomBtn.hovered) ? Theme.surface : Theme.inkPrimary
                                     font.pixelSize: 15
                                     scale: zoomBtn.down ? 0.88 : 1.0
@@ -820,7 +814,7 @@ ScrollView {
                                     HoverHandler { cursorShape: Qt.PointingHandCursor }
 
                                     contentItem: Text {
-                                        text: "打开灯箱大图 ⤢"
+                                        text: "放大查看"
                                         color: openLbBtn.down ? Theme.accentPressed : (openLbBtn.hovered ? Theme.accent : Theme.inkSecondary)
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
@@ -858,7 +852,6 @@ ScrollView {
                 font.bold: true
             }
 
-            // 连通式双态分段切换器（等宽固定热区 + AbstractButton + 同色相透明过渡，彻底杜绝闪烁）
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 implicitHeight: 40
@@ -1153,8 +1146,8 @@ ScrollView {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: root.divisionTab === 0
-                      ? "A3 模块交接链路：01 客户录入与加密账号 → 02 手写双链表取号排队 → 03 有序事件链表推进模拟 → 04 SQLite 单事务落库与统计"
-                      : "B5 模块协作架构：04 一维向量矩阵与四策略核心 ↔ 01 矩阵录入与结果页 · 02 SolveOptions 控制与事件流 · 03 多线程主窗与性能对比"
+                      ? "客户录入 → 两条单链表排队 → 按事件调度窗口 → 保存记录并分类统计"
+                      : "录入费用矩阵 → 后台搜索 → 查看分配结果与搜索过程 → 对比四种策略"
                 color: Theme.inkMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: 13

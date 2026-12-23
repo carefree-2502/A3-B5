@@ -1,3 +1,5 @@
+// 先找到本机可写目录，打开 SQLite 连接并准备记录表。账号模块拿同一条连接建立自己的表。
+
 #include "database.hpp"
 
 #include <QDir>
@@ -25,6 +27,8 @@ bool initializeRecordSchema(const QSqlDatabase& database, QString& errorMessage)
 
     QSqlQuery query(database);
     // 为 business_date 和 ticket_number 建立联合唯一约束，每个营业日同一编号只能有一条记录。
+    // 表里的 id 是自增主键。用户查人的时候用营业日和号码，两者组合起来另有唯一约束。
+    // 同一个号码明天可以再发，同一天也能有两个同名客户，不能只凭名字或号码认人。
     const QString ddl = QStringLiteral("CREATE TABLE IF NOT EXISTS service_records ("
                                        "id INTEGER PRIMARY KEY AUTOINCREMENT,"
                                        "business_date TEXT NOT NULL,"

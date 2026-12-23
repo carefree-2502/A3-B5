@@ -1,3 +1,6 @@
+// 先建父子关系，再从叶子向上统计子树要占多宽，最后给节点分配坐标。平移、缩放不触发求解。
+// 实现细节见同目录 b5_tree_canvas.cpp。
+
 #pragma once
 
 #include "b5_controller.hpp"
