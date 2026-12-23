@@ -125,6 +125,8 @@ B5Controller::B5Controller(QObject* parent)
     }
 }
 
+// 读到取消请求和线程退出是两个时刻。控制器析构时先发出停止请求，再等工作线程真正结束。
+// 后台仍可能通过 this 读取标记，不能让控制器先销毁，否则会访问已经不存在的对象。
 B5Controller::~B5Controller() {
     replayTimer_.stop();
     solveCancel_.store(true);
@@ -261,6 +263,8 @@ void B5Controller::resizeMatrix(int rows, int cols) {
     if (solving_.load() || benchmarkRunning_.load()) {
         return;
     }
+    // 先按新的行列数逐格重建，用旧列数读取原来的格子。新添的位置默认填 1。
+    // 四行三列改成四行四列，第二行起点从下标 3 移到 4，不能简单在末尾多补四个格子。
     const int safeRows = std::clamp(rows, 1, 12);
     const int safeCols = std::clamp(cols, 1, safeRows);
     QStringList nextCells;
@@ -293,6 +297,7 @@ void B5Controller::setCellValue(int row, int col, const QString& text) {
     if (row < 0 || row >= personCount_ || col < 0 || col >= taskCount_) {
         return;
     }
+    // 表格需要区分点进某格与真正改动费用。只有内容变化，之前的答案、树和性能结果才需要一起清掉。
     const int idx = row * taskCount_ + col;
     if (idx < 0 || idx >= matrixCells_.size() || matrixCells_[idx] == text) {
         return;
@@ -416,6 +421,8 @@ std::optional<b5::CostMatrix> B5Controller::buildMatrixSnapshot(QString& error) 
                 return std::nullopt;
             }
             bool ok = false;
+            // 先用范围更宽的类型读数。转不出来、费用小于零或者超过 int 能保存的范围，都不能交给求解器。
+            // 错误信息里的行列号各加一，对应用户看到的人员和任务。
             const qlonglong val = cell.toLongLong(&ok);
             if (!ok || val < 0 || val > std::numeric_limits<int>::max()) {
                 error = QStringLiteral("人员 %1、任务 %2 的费用「%3」须为非负整数。")
@@ -505,6 +512,8 @@ bool B5Controller::startSolve() {
     emit solveChanged();
 
     // 后台只读本轮副本，不直接访问 QML 单元格。结束后通过事件队列回到界面线程。
+    // 启动工作线程时按值带走本轮矩阵和策略，取消请求则从控制器的原子标记读取。
+    // 算完把结果排进控制器所属线程的事件队列。后台不直接改控件，主线程可以继续处理用户输入。
     const b5::CostMatrix workerSnapshot = solvedSnapshot_;
     solveWorker_ = std::thread([this, workerSnapshot, mode]() {
         b5::SolveOptions options;
@@ -543,6 +552,8 @@ void B5Controller::finishSolve(const b5::AssignmentResult& result, b5::SolveMode
     assignmentRows_.clear();
     unassignedPersons_.clear();
 
+    // 结果数组以任务为下标，里面存选到的人员。把两个编号转成人习惯的形式，再取对应的单项费用。
+    // 数值相同的格子可能很多，显示分配要认行和列，不能只找价格。
     if (resultOptimal_) {
         std::vector<bool> used(solvedSnapshot_.rows(), false);
         for (std::size_t t = 0; t < result.taskToPerson.size(); ++t) {
@@ -608,6 +619,8 @@ bool B5Controller::hasRecordedPrune() const {
 
 void B5Controller::seekNextPrune() {
     // 第 k 步已经显示 events[k-1]。从下标 k 找起，走到末尾就从头继续找。
+    // 已显示第 k 步时，下一个要看的事件在下标 k。到数组末尾就从头找，最多只走一圈。
+    // 出现剪枝时把下标加一转回步号。没有任何事件时不会进入循环，自然也不做取余。
     const int count = replayTotalSteps();
     for (int offset = 0; offset < count; ++offset) {
         const int index = (replayStep_ + offset) % count;
@@ -679,6 +692,8 @@ void B5Controller::updateReplayProjection() {
                 .arg(lastResult_.events.size())
                 .arg(lastResult_.eventsTruncated ? QStringLiteral("，已截断") : QString());
     } else {
+        // 界面上的步号从一开始，事件数组从零开始。显示第 32 步就取下标 31 的费用、最优值和计数。
+        // 这里使用当时的快照。后台已经找到最终答案，也不能把它提前显示在第一步。
         const b5::SearchEvent& current =
             lastResult_.events[static_cast<std::size_t>(replayStep_ - 1)];
         replayCurrentCostText_ = QString::number(current.currentCost);
@@ -745,6 +760,8 @@ bool B5Controller::startBenchmark() {
     // 后台只读本轮副本，不直接访问 QML 单元格。结束后通过事件队列回到界面线程。
     const b5::CostMatrix workerSnapshot = *snapshot;
 
+    // 四种策略在同一个后台比较任务里依次运行。每得到一行就通知主线程，四行完成后再发总报告。
+    // 界面逐行出现结果，并不意味着同时开了四个求解线程。
     benchmarkWorker_ = std::thread([this, workerSnapshot, options]() {
         const b5::PerformanceReport report = b5::runPerformanceComparison(
             workerSnapshot, options, [this]() { return benchmarkCancel_.load(); },

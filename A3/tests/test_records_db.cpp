@@ -134,6 +134,8 @@ void testTransactionRollbackOnInsertFailure(const QTemporaryDir& tempDir) {
     CHECK(a3::replaceRecordsForDate(db, "2026-12-01", original, err));
 
     // 用 SQLite 触发器故意让编号为 2 的新记录在插入时报错，模拟中途失败
+    // 真正测回滚要让数据库在第二条插入时才报错。第一条已经写过，才能看出之前的操作有没有一起撤回。
+    // 这是测试用的临时库，正常保存路径不会创建这个触发器。
     QSqlQuery triggerQuery(db);
     CHECK(triggerQuery.exec(QStringLiteral(
         "CREATE TRIGGER abort_ticket_2 BEFORE INSERT ON service_records "

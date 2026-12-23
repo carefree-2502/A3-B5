@@ -159,6 +159,8 @@ void B5TreeCanvas::rebuildTree() {
     pathToId[{}] = 0;
 
     // 同一条分配路径会收到选择、进入、回溯等多次通知。先查路径表，已经画过的节点只更新状态。
+    // 路径相同的多个动作归到一个节点上。只要有了人员前缀，就可以通过去掉最后一项找到父节点。
+    // 显示上限限制画面规模，不会改变求解器的最优费用和完整统计。
     auto ensureNode = [&](const std::vector<std::size_t>& path) -> int {
         const auto it = pathToId.find(path);
         if (it != pathToId.end()) {

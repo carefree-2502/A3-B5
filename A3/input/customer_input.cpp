@@ -22,6 +22,8 @@ std::string_view trim(std::string_view value) {
 }
 
 // 既检查转换结果也检查是否读到结尾，避免把输入里的 3abc 当成 3。
+// 先去掉两端空白，再让转换函数告诉我们停在哪里。数字 3 后面还有 abc 时，只读成功了前半段。
+// 既要错误码正常，又要指针抵达末尾，这两个条件缺一不可。
 bool parseInt(std::string_view field, int& value) {
     field = trim(field);
     if (field.empty()) {
@@ -37,6 +39,8 @@ bool parseInt(std::string_view field, int& value) {
 bool splitCsvLine(std::string_view line, std::vector<std::string>& fields) {
     fields.clear();
     while (true) {
+        // 读到左引号后，先在引号里面找字段结尾。姓名中的逗号是内容，不能在这里分列。
+        // 连续的两个引号表示姓名里确实有一个引号。直到真正闭合，才继续读取下一列。
         std::string field;
         if (!line.empty() && line.front() == '"') {
             line.remove_prefix(1);
@@ -108,6 +112,8 @@ bool importCustomersCsv(std::istream& input, std::vector<Customer>& customers, s
     if (line.compare(0, 3, "\xef\xbb\xbf") == 0) {
         line.erase(0, 3);
     }
+    // 先看表头，才知道后面每行应该有几格。三列表示不指定时长，四列就必须真的填上合法时长。
+    // 先把每一行放进临时名单，最后一行有错也不改变原来的名单。
     const std::vector<std::string> basicHeader{"name", "arrival_minute", "service_type"};
     auto fixedHeader = basicHeader;
     fixedHeader.push_back("service_minutes");
@@ -146,6 +152,8 @@ bool importCustomersCsv(std::istream& input, std::vector<Customer>& customers, s
             }
             customer.fixedServiceMinutes = minutes;
         }
+        // 这里的客户是局部变量，后面不会再用他的姓名，可以把字符串等资源交给容器接管。
+        // move 只允许接收方使用移动操作。它本身不搬数据，也不保证源对象变空。
         if (!validateCustomer(customer, error)) {
             error = prefix + error;
             return false;
@@ -157,6 +165,8 @@ bool importCustomersCsv(std::istream& input, std::vector<Customer>& customers, s
         return false;
     }
     // 整批通过才在这里替换原名单。前面任何一次返回 false，都不应该让原来的数据少一行。
+    // 只有走到文件末尾且所有行都合法，才把这次的结果交给调用者。
+    // 若把这一句提前放进逐行循环，错误行之前的半份名单就可能被当成完整输入。
     customers = std::move(imported);
     error.clear();
     return true;
@@ -168,6 +178,8 @@ bool generateCustomers(int count, std::vector<Customer>& customers, std::string&
         error = "生成客户数至少为 1";
         return false;
     }
+    // 已经知道总人数，先为这批客户预留空间，然后每生成一个才追加一个。
+    // 名单里的业务类型和到达时间在这里随机，未指定的办理时长要等真正叫号时再抽取。
     std::mt19937 random(std::random_device{}());
     std::uniform_int_distribution<int> arrival(0, SimulationConfig::businessMinutes - 1);
     std::bernoulli_distribution special;

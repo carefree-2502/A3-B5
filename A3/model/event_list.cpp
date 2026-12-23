@@ -15,6 +15,8 @@ struct EventList::Node {
 namespace {
 
 // 事件种类的排序值：办结（0）必须排在到达（1）之前。
+// 事件先比发生时间，再比类别。办结排在到达前面，先把窗口腾出来。
+// 同刻同类在比较器里相等，真正让顺序稳定的是插入时越过那些已有的相等节点。
 int rankOf(EventType type) {
     return type == EventType::Completion ? 0 : 1;
 }
@@ -56,6 +58,8 @@ void EventList::insert(Event event) {
 
     // 常见情况是新事件不早于链表尾部，直接追加可避免每次都从头扫描。
     // 只有事件真正早于尾节点时才需要从头找到第一个更大的节点。
+    // 只要新事件没有比尾事件更早，直接接尾就能保持有序。名单已经按到达时间排好时尤其省事。
+    // 后续产生的办结事件可能比尾部早，所以仍然需要下面的通用插入过程。
     if (tail_ != nullptr && !comesBefore(node->data, tail_->data)) {
         tail_->next = node;
         tail_ = node;
@@ -63,6 +67,8 @@ void EventList::insert(Event event) {
         return;
     }
 
+    // 走到第一个严格更晚的事件才停。新节点先接上后半段，再由前驱指向它。
+    // 若没有前驱，说明它应该成为新的表头，不能访问空指针。
     Node* previous = nullptr;
     Node* current = head_;
     // 循环结束时，previous 在新节点前面，current 是第一个严格更晚的节点。

@@ -36,6 +36,8 @@ bool eventsEnabled(const SolveOptions& options) {
 // 统一处理事件计数、缓存上限与回调；超过上限的事件只计入总数并标记截断。
 void deliverEvent(const SolveOptions& options, AssignmentResult& result, SearchEvent event) {
     // 事件计数、生成节点数、展开节点数是三件事。选择一个人、进入子节点、撤销选择都可以各记一步。
+    // 先记下发生过一次事件，再判断是否还允许保存。因此总步数可以大于可播放的步数。
+    // 这里的返回只结束记录工作，调用方还会继续搜索。上限为零表示不设上限。
     ++result.totalEvents;
     // 先计总数，再决定是否缓存。比如上限是 2，第 3 步起不再存，也不再回调，求解仍然继续。
     const bool withinLimit = options.maxEvents == 0 || result.totalEvents <= options.maxEvents;
@@ -87,6 +89,8 @@ AssignmentResult runDfsFamily(const CostMatrix& cost, SolveMode mode,
         event.expandedNodes = result.expandedNodes;
         event.generatedNodes = result.generatedNodes;
         event.prunedBranches = result.prunedBranches;
+        // 搜索会反复修改同一个工作数组，回放却要保留过去的选择。因此这里只复制已经决定的前缀。
+        // 候选被剪掉时它还没有正式写进数组，要把这次尝试的人也接到事件路径后面。
         event.path.reserve(event.depth);
         for (std::size_t i = 0; i < task && i < currentAssign.size(); ++i) {
             event.path.push_back(currentAssign[i]);
@@ -107,6 +111,8 @@ AssignmentResult runDfsFamily(const CostMatrix& cost, SolveMode mode,
             return;
         }
         // 能走进函数才算展开。包括根和叶，所以 4 人做 3 项时朴素搜索共进 1 + 4 + 12 + 24 = 41 次。
+        // 递归真正走进来的节点才算展开，空分配的根和完成分配的叶子也算。
+        // 这里为回放算一次入口下界。真正决定能否继续递归的是试选下一人时的判断。
         ++result.expandedNodes;
         // DFS 走到这里的节点既算生成也算展开。提前剪掉的候选只在剪枝处记一次生成。
         ++result.generatedNodes;
@@ -119,6 +125,8 @@ AssignmentResult runDfsFamily(const CostMatrix& cost, SolveMode mode,
         emit(SearchEventKind::EnterNode, task, 0, curCost, entryBound, PruneReason::None, false);
 
         // 所有任务都选过人才有可行方案。首次到达叶子先设上界，以后只保留更便宜的完整路径。
+        // 每深入一层只决定一项任务，深度等于任务数就得到一份完整分配。
+        // 这里保留当前最好的路径副本。并列时不替换，所以最终只返回一份最低费用方案。
         if (task == taskCount) {
             if (!result.feasible || curCost < result.minCost) {
                 result.feasible = true;
@@ -139,6 +147,8 @@ AssignmentResult runDfsFamily(const CostMatrix& cost, SolveMode mode,
                 return;
             }
             // 跳过当前路径上已被占用的人员。比如任务一选了第 2 人，任务二只能试第 1、3、4 人。
+            // 固定任务顺序后，每层只需要选一个没用过的人。跳过已用的人，就不会让一个人承担两项任务。
+            // 进入下一层之前先把本格的费用加进来。当前任务对应列，候选人员对应行。
             if (usedPerson[person]) {
                 continue;
             }
@@ -147,6 +157,8 @@ AssignmentResult runDfsFamily(const CostMatrix& cost, SolveMode mode,
 
             // 上界来自已经找到的完整方案。只要求一个最优解，所以等于上界也不用再走。
             // 尚无完整方案时不能剪，默认费用值没有比较意义。
+            // 已经有完整方案时才能比较。后面没有负费用，眼下已经追平或超过它，就找不到更低的总价。
+            // 如果目标改成列出所有并列解，相等的分支也要保留，叶子更新逻辑还得配合修改。
             if (mode == SolveMode::CostPrunedDfs) {
                 if (result.feasible && nextCost >= result.minCost) {
                     ++result.prunedBranches;
@@ -158,6 +170,8 @@ AssignmentResult runDfsFamily(const CostMatrix& cost, SolveMode mode,
             }
 
             // 先占住本次候选，再估算剩余列。否则这位候选还能参与取最小值，估计会偏松。
+            // 先标记这位候选不能再选，再从其余人里估计后续费用。已有完整方案时，才有可供比较的上界。
+            // 如果在这里直接跳到下一位，就不会经过下面递归返回的恢复语句，所以跳过之前也必须释放人员。
             usedPerson[person] = true;
             long long childBound = 0;
             if (mode == SolveMode::BranchAndBoundDfs) {
@@ -175,6 +189,8 @@ AssignmentResult runDfsFamily(const CostMatrix& cost, SolveMode mode,
                 }
             }
 
+            // 递归参数里的累计费用按值传入，返回时自然回到父层。人员表是各层共用的，必须手动恢复。
+            // 分配数组只看当前深度以前的部分。下一次选择会覆盖这个位置，所以不需要把旧值清零。
             currentAssign[task] = person;
             emit(SearchEventKind::ChoosePerson, task, person, nextCost, childBound,
                  PruneReason::None, true);
@@ -194,6 +210,8 @@ AssignmentResult runDfsFamily(const CostMatrix& cost, SolveMode mode,
         }
     };
 
+    // 即使中途已经到过一片叶子，也可能还有更好的分支没搜到。
+    // 收到取消时保留状态供界面解释，但不能再把已有分配当作证明了最优的答案。
     dfs(0, 0);
     if (cancelled) {
         result.status = SolveStatus::Cancelled;
@@ -217,6 +235,8 @@ AssignmentResult runBestFirstAStar(const CostMatrix& cost, const SolveOptions& o
 
         // 优先队列默认最大堆，此处配合 std::greater 实现按 f 升序、同 f 按入队序号升序弹出。
         // 估价相同按入队顺序取，保证固定输入下的展开顺序可复现。换成别的平局规则，节点数可能不同。
+        // f 小的先出堆。估价一样时再比较入队序号，先生成的先取出。
+        // 全 1 的二阶矩阵让所有估价都相同，这时序号就决定了为何第二条短路径会先于完整方案出堆。
         bool operator>(const SearchNode& other) const noexcept {
             if (f != other.f) {
                 return f > other.f;
@@ -256,6 +276,8 @@ AssignmentResult runBestFirstAStar(const CostMatrix& cost, const SolveOptions& o
         deliverEvent(options, result, std::move(event));
     };
 
+    // 根还没有分配任何人，已付费用为零。把各列最低费用的和作为根的估价，先把根放进堆。
+    // 优先队列按较小的估价先取。这里计了一次生成，还没有展开根。
     std::priority_queue<SearchNode, std::vector<SearchNode>, std::greater<SearchNode>> frontier;
     std::vector<bool> initUsed(personCount, false);
     // 根的实际费用是 0。样例三列最小值是 5、1、1，根估价为 7，但三项都选第 3 人并不合法。
@@ -271,6 +293,8 @@ AssignmentResult runBestFirstAStar(const CostMatrix& cost, const SolveOptions& o
             break;
         }
         // 堆顶是所有待选路径中估价最小的一条。弹出后才记一次展开，单纯入堆只算生成。
+        // 先从所有候选中取出估价最小的一个，才判断它有没有做完所有任务。
+        // 完整方案的剩余费用为零。若还有更便宜的方案，它在堆里的某个前缀应当先于当前方案被取出。
         SearchNode current = frontier.top();
         frontier.pop();
         ++result.expandedNodes;
@@ -300,6 +324,8 @@ AssignmentResult runBestFirstAStar(const CostMatrix& cost, const SolveOptions& o
             }
             SearchNode child;
             // 拷贝父节点的用人情况，再占住本次选择。兄弟节点从同一个父状态出发，不能彼此影响。
+            // 同一个父节点会产生多个候选，它们可能同时留在堆里。每个候选都得有自己的一份人员标记和路径。
+            // 在副本上追加一人、累计费用、估算剩余任务，再用两者的和决定优先级。
             child.usedPerson = current.usedPerson;
             child.usedPerson[person] = true;
             child.assign = current.assign;
@@ -393,6 +419,8 @@ long long computeAvailableColumnLowerBound(const CostMatrix& cost,
     if (usedPerson.size() != cost.rows()) {
         throw std::invalid_argument("usedPerson 长度必须等于费用矩阵行数");
     }
+    // 每个剩余任务单独找仍可用人员中的最低价。这里只读占用表，不把取到最低价的人真的分配出去。
+    // 同一人可能被多列同时看中，估计会偏乐观。但任何合法补全在每一列都不可能比这个数更便宜。
     long long lowerBound = 0;
     for (std::size_t task = startTask; task < cost.cols(); ++task) {
         // 每换一列就要从头找最小值。扫描剩余 r 列、每列 n 行，时间为 O(nr)，只额外存几个变量。
@@ -416,6 +444,8 @@ long long computeAvailableColumnLowerBound(const CostMatrix& cost,
 
 AssignmentResult solveAssignment(const CostMatrix& cost, SolveMode mode,
                                  const SolveOptions& options) {
+    // 从这个公共入口先检查矩阵，再分成两条路。前三种策略只在深度优先内部改变剪枝条件。
+    // 另一种策略每次从待选节点中找估价最小的，所以需要自己维护优先队列。
     AssignmentResult invalid;
     invalid.mode = mode;
     invalid.status = SolveStatus::InvalidInput;

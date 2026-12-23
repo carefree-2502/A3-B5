@@ -29,6 +29,8 @@ long long computeAvailableColumnLowerBound(const CostMatrix& cost,
 
 // 求解的可选控制参数：关闭事件记录时求解行为与旧实现完全一致。
 // 事件按搜索顺序产生；超过 maxEvents 后不再缓存或回调，但搜索继续进行。
+// 记录、通知和取消是三件独立的事。关闭缓存后如果仍提供通知函数，求解器还需要构造事件。
+// 需要提前停止计算时由检查函数返回真，不能把停止播放当成取消搜索。
 struct SolveOptions {
     bool recordEvents = false; // 是否把事件缓存进结果的 events 字段
     std::size_t maxEvents = 1024; // 最多缓存/回调的事件条数；0 表示不限制

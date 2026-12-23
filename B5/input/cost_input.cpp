@@ -160,6 +160,8 @@ bool readCostMatrix(std::istream& in, CostMatrix& out, std::string& errorMessage
     }
 
     CostMatrix matrix(static_cast<std::size_t>(n), static_cast<std::size_t>(m));
+    // 一行对应一个人。少一格就应指出这一行有误，不能拿下一行的第一个数来凑。
+    // 临时矩阵读完所有人员之后，还要继续检查末尾有没有多余内容。
     for (std::size_t person = 0; person < matrix.rows(); ++person) {
         std::string rowLine;
         if (!std::getline(in, rowLine)) {

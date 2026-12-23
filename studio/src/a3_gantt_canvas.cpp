@@ -128,6 +128,8 @@ void A3GanttCanvas::paint(QPainter* painter) {
     drawLegend(QColor(QStringLiteral("#B8731E")), QStringLiteral("特殊业务办理"));
 
     // 查号后把显示区移到目标所在的一组。只改变画布范围，统计仍然用全天记录。
+    // 图里一次能放几行要看高度。查到的客户靠后时，先算出他属于哪一组，再从这一组的开头画。
+    // 改变的是显示范围，计算当日统计使用的仍然是整天的记录。
     const auto capacity = static_cast<std::size_t>(std::clamp(plotRect.height() / 23.0, 1.0, 14.0));
     std::size_t first = 0;
     if (useSavedRecords_ && controller_->highlightedTicket() > 0) {
@@ -227,6 +229,7 @@ void A3GanttCanvas::paint(QPainter* painter) {
             painter->setBrush(fillColor);
             painter->drawRoundedRect(QRectF(xStart, barTop, xEnd - xStart, barHeight), 3.0, 3.0);
 
+            // 画布和记录表用同一组时刻。开始减到达是等待，结束减开始是办理，两段加起来就是逗留。
             if (rec.endMinute.has_value()) {
                 // 没有等待时只标办理时长。有等待时把两段相加，让人可以对着记录表核算逗留时间。
                 const int waitM = *rec.startMinute - rec.arrivalMinute;

@@ -233,6 +233,8 @@ void testDifferentialRandomMatrices() {
             }
         }
 
+        // 同一张表交给四种策略，先分别查人选是否合法，再比较费用。两份不同分配可以同样便宜。
+        // 几种算法共用矩阵和下标函数，还需要另用手算或独立枚举排除共同错误。
         const auto naive = b5::solveAssignment(matrix, b5::SolveMode::NaiveDfs);
         const auto prune = b5::solveAssignment(matrix, b5::SolveMode::CostPrunedDfs);
         const auto bnb = b5::solveAssignment(matrix, b5::SolveMode::BranchAndBoundDfs);
