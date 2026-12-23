@@ -974,6 +974,7 @@ Item {
                         enabled: !a3Controller.simFinished
                         implicitHeight: 34
                         leftPadding: 12; rightPadding: 12
+                        // 用户单步时先提交页面上的营业日，再把推进交给控制器。按钮本身不决定窗口应该叫谁。
                         onClicked: {
                             a3Controller.setBusinessDate(simDateField.text)
                             // 下一步跳到下一批事件，中间没有到达或办结的分钟直接略过。
@@ -1055,6 +1056,8 @@ Item {
                         enabled: a3Controller.hasSimResult && !a3Controller.simRunning
                         onClicked: {
                             // 先查原记录数。小于零表示查询失败，等于零可直接写入，大于零需要用户确认。
+                            // 先查这一天已经有几条记录。负值代表无法确认，不能当作零条直接覆盖。
+                            // 有记录先弹出确认框，没有记录才直接保存。成功以后切到记录页。
                             var existing = a3Controller.existingRecordCountForSimDate()
                             if (existing < 0) return
                             if (existing > 0) {

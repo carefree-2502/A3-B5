@@ -33,6 +33,8 @@ int main(int argc, char* argv[]) {
     studio::B5Controller b5Controller;
     studio::StudioInfoController infoController;
 
+    // 这三个对象把界面和计算连接起来。比如页面写 a3Controller，实际调用的就是下面登记的对象。
+    // 要跟一次按钮操作，先找 QML 的 onClicked，再按对象名和方法名找回 C++。
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("a3Controller"), &a3Controller);
     engine.rootContext()->setContextProperty(QStringLiteral("b5Controller"), &b5Controller);

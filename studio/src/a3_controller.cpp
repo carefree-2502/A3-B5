@@ -438,6 +438,8 @@ bool A3Controller::importCsvFile(const QString& fileUrlOrPath) {
         emit customersChanged();
         return false;
     }
+    // 实际显示的名单在控制器里。读取失败时只更新错误提示并返回，成功才替换名单。
+    // 换了输入，已经完成的旧模拟也要作废，否则新名单上会挂着旧统计。
     std::vector<a3::Customer> imported;
     std::string error;
     if (!a3::importCustomersCsv(file, imported, error)) {
@@ -495,6 +497,7 @@ bool A3Controller::addCustomer(const QString& name, int arrivalMinute, bool isSp
         customer.fixedServiceMinutes = minutes;
     }
 
+    // 手工输入也先过统一的客户校验。错误直接留在表单里，不会多出一名不合格的客户。
     std::string error;
     if (!a3::validateCustomer(customer, error)) {
         inputNotice_ = QString::fromStdString(error);
@@ -512,6 +515,8 @@ bool A3Controller::addCustomer(const QString& name, int arrivalMinute, bool isSp
     return true;
 }
 
+// 删除前先检查行号是否落在名单里。删除一个人后，后面的人依次往前挪，原来的行号可能已经换人。
+// 若要批量删，不能用失效的迭代器继续往后走。当前代码每次只删除选中的一行。
 void A3Controller::removeCustomer(int index) {
     if (index < 0 || static_cast<std::size_t>(index) >= customers_.size()) {
         return;
@@ -646,6 +651,7 @@ bool A3Controller::stepSimulation() {
         return false;
     }
 
+    // 单步前先停住自动播放。调用核心后直接读取它刚处理完的时刻，因此一次点击可能跨过好几分钟。
     simTimer_.stop();
     simPaused_ = true;
     std::string error;
@@ -759,6 +765,8 @@ void A3Controller::onSimulationTick() {
     }
 
     // 两个事件间隔过大时自动快进，既保留逐分钟动画又不会在空档分钟卡顿。
+    // 屏幕时间可以一分一分向前走，到了没有业务变化的空档还能快进。
+    // 这条提前返回的路只刷新显示。真正的窗口和队伍变化仍由下面的 step 处理。
     if (displayMinute_ + 1 < *nextEvent) {
         const int gap = *nextEvent - displayMinute_;
         displayMinute_ += gap > 12 ? std::max(1, gap / 4) : 1;
@@ -835,6 +843,8 @@ bool A3Controller::saveSimulationResult() {
         emit recordsChanged();
         return false;
     }
+    // 这里传给数据库的是模拟完成时保留下来的日期和记录。表单后来显示什么不能改变这一批数据。
+    // 保存失败沿原路返回，成功才重新查询更新后的记录。
     QString error;
     if (!a3::replaceRecordsForDate(database_, lastResult_.businessDate, lastResult_.records,
                                    error)) {
@@ -974,6 +984,8 @@ bool A3Controller::updateRecordItem(int ticketNumber, const QString& name, bool 
     updated.ticketNumber = ticketNumber;
     updated.name = name.trimmed().toStdString();
     updated.serviceType = isSpecial ? a3::ServiceType::Special : a3::ServiceType::General;
+    // 更正后按结束减开始重新计算办理时长。开始和结束改了，旧时长就不能继续用。
+    // 数据库更新成功后重读当天记录，重新算分类平均数，不会倒回去改变这天的叫号顺序。
     updated.arrivalMinute = arrivalMinute;
     updated.startMinute = startMinute;
     updated.endMinute = endMinute;

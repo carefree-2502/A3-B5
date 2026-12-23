@@ -138,6 +138,7 @@ Item {
                         onClicked: b5Controller.cancelSolve()
                     }
 
+                    // 正在求解或做性能对比时，先锁住这个入口。点击以后由控制器取当前表格的快照，再调搜索算法。
                     StudioButton {
                         text: b5Controller.solving ? "求解中…" : "开始求解"
                         variant: "primary"

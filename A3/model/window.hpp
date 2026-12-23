@@ -10,6 +10,8 @@ namespace a3 {
 
 enum class WindowType { General, Special };
 
+// 一个一般窗口只能接一般业务，特殊窗口在特殊队空时可以帮忙。
+// 默认开三个一般窗和一个特殊窗。试着多开一个特殊窗，赵明就不用等王宁了。
 struct SimulationConfig {
     static constexpr int openingHour = 8;
     static constexpr int businessMinutes = 12 * 60;

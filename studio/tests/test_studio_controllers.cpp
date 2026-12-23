@@ -102,6 +102,8 @@ void testA3ControllerEndToEnd(const QTemporaryDir& tempDir) {
     CHECK(a3.importCsvFile(csv));
     studio::B5Controller imported;
     CHECK(imported.importMatrixFile(matrix));
+    // 固定时长后可以逐步预言时钟。第六步要停在第 10 分钟，此时特殊队里应有且只有一人。
+    // 跑完再改变窗口数，页面上的旧结果应立即失效，但过去已经保存的营业记录不应该被删除。
     for (const int expected : {0, 1, 3, 5, 6, 10}) {
         CHECK(a3.stepSimulation());
         CHECK(a3.displayMinute() == expected);
