@@ -1,5 +1,7 @@
 # A3-B5 数据结构课程综合设计（A3 银行业务模拟规格主文档）
 
+**[四人分工与源码导航](docs/TEAM.md)** · 按 GitHub 账号或界面操作查找负责人、代码位置和验证样例。Studio 首页的「组员分工」也可以切换查看两题。
+
 本仓库包含数据结构课程综合设计的两项核心课题与统一可视化工作台，全部核心算法、并发调度与数据存储均以 **C++17** 实现：
 
 - **A3 银行业务模拟（`A3/`）**：已完成全部 4 板块实现与 7 组 `CTest` 回归。包含 PBKDF2-HMAC-SHA256 本地账号体系、三种客户录入、手写双单链表队列与有序离散事件链表模拟、SQLite 单事务原子保存与日结统计，以及独立 `Qt6::Widgets` 桌面端（`a3_bank`）。
@@ -129,7 +131,16 @@
 
 ## 4. 四人分工
 
-文件路径以 `A3/` 为基准。各成员可以先用样例数据测试自己的模块。
+下表与 [Studio 首页](studio/qml/OverviewPage.qml#L112-L169)的成员编号一致。A3 的界面有两套。运行 `a3_b5_studio` 时看 [A3View.qml](studio/qml/A3View.qml) 和 [A3Controller](studio/src/a3_controller.cpp)，运行 `a3_bank` 时看 `A3/ui/`。下文未注明的相对路径以 `A3/` 为基准。
+
+| 成员 | GitHub 账号 | Studio 页面和功能 | 独立版对应页面 |
+| --- | --- | --- | --- |
+| 1 | [carefree-2502](docs/TEAM.md#carefree-2502) | 登录、客户录入、个人账号 | `customer_input_page`、`account_page` |
+| 2 | [Zarken2997](docs/TEAM.md#zarken2997) | 营业厅中的号码、一般与特殊等候队列 | `member2_waiting_queue_panel` |
+| 3 | [1thirteen](docs/TEAM.md#1thirteen) | 窗口、时钟、单步与模拟推进 | `bank_simulation_page` |
+| 4 | [puresky271](docs/TEAM.md#puresky271) | 保存、查号、更正、分类统计及工作台集成 | `records_statistics_page`、`main_window` |
+
+例如在营业厅查「什么时候叫号」，从成员 3 的 [`assignIdleWindows`](A3/simulation/bank_simulation.cpp#L263) 看起。查「这个窗口能叫谁」，继续看成员 2 的 [`callNext`](A3/model/member2_waiting_queue.cpp#L48)。
 
 ### 成员 1｜客户录入与系统账号
 
@@ -178,7 +189,9 @@
 | 成员 2 → 成员 3 | 叫到的客户和号码，或空结果。模拟页也可以读取两条队列的当前状态。 |
 | 成员 3 → 主窗口 → 成员 4 | 营业日和本次办理记录。查询和统计使用保存后的同一批记录。 |
 
-成员 3 的交付入口是 [`A3/ui/bank_simulation_page.hpp`](A3/ui/bank_simulation_page.hpp) 中的 `BankSimulationPage`：模拟结束后页面发出 `saveRequested()`，主窗口把 `result()` 里的营业日和 `std::vector<ServiceRecord>` 交给 [`RecordsStatisticsPage::saveSimulationResults`](A3/ui/records_statistics_page.hpp)；覆盖确认、校验和事务仍由成员 4 负责。另提供只展示该页面的独立演示目标 `member3_page_demo`（[`A3/tests/member3_page_demo.cpp`](A3/tests/member3_page_demo.cpp)），不参与主程序链接。
+Studio 由 [`A3Controller::saveSimulationResult`](studio/src/a3_controller.cpp#L833) 接收本次模拟结果，调用[记录模块](A3/records/customer_records.cpp#L130)保存。下面的信号连接用于独立版 `a3_bank`。
+
+独立版中，成员 3 的交付入口是 [`A3/ui/bank_simulation_page.hpp`](A3/ui/bank_simulation_page.hpp) 中的 `BankSimulationPage`：模拟结束后页面发出 `saveRequested()`，主窗口把 `result()` 里的营业日和 `std::vector<ServiceRecord>` 交给 [`RecordsStatisticsPage::saveSimulationResults`](A3/ui/records_statistics_page.hpp)；覆盖确认、校验和事务仍由成员 4 负责。另提供只展示该页面的独立演示目标 `member3_page_demo`（[`A3/tests/member3_page_demo.cpp`](A3/tests/member3_page_demo.cpp)），不参与主程序链接。
 
 独立调试时，成员 1 可以用空窗口跑登录流程，成员 2 可以手工造几条客户数据，成员 3 可以提供符合第 8 节接口的临时队列实现，成员 4 可以用手工构造的记录。各自使用临时数据和临时数据库文件，临时实现不能随正式代码一起链接。
 

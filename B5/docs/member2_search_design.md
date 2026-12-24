@@ -1,6 +1,6 @@
 # 成员 2 交付说明：求解控制、搜索事件与搜索面板
 
-本文档说明 B5 题目中成员 2 负责的求解控制接口、可解释搜索事件、搜索面板与统计口径，供成员 3 编写主窗口、性能对比与报告时直接引用。
+本文档说明成员 2（`Zarken2997`）维护的控制接口、事件、搜索面板和计数口径。成员 3 负责后台任务与性能对比，成员 4 负责搜索决策、节点取消检查和 Studio 树画布。页面与代码对应关系见[四人分工](../../docs/TEAM.md#zarken2997)。
 
 ## 1. 控制接口与结果状态
 
@@ -113,12 +113,12 @@ AssignmentResult solveAssignment(const CostMatrix& cost, SolveMode mode,
 - 展示内容：状态与费用汇总、已访问节点/累计生成/剪枝分支、当前分配路径表（任务 -> 人员，未选择显示“未选择”）、事件日志（选人、回溯、发现更优方案、剪枝原因与下界/上界数据）、播放（350 ms/步）、暂停、继续、单步、取消求解。
 - 大规模输入建议：主窗口关闭事件缓存（`recordEvents = false`）或设置较小的 `maxEvents`，只向面板推送统计汇总；需要回放时再对官方/小规模样例打开 `recordEvents`。面板事件日志使用 `QPlainTextEdit` 的 `setMaximumBlockCount(2000)` 限制内存。
 
-## 6. 成员 3 集成方式
+## 6. 两套界面如何接入搜索事件
 
-1. 求解前：`searchPanel->reset(); searchPanel->setMode(mode); searchPanel->setRunning(true); resultPage->clear();`；工作线程持有一个 `std::atomic<bool> cancelFlag`，并在 `SolveOptions::shouldCancel` 中读取；`onEvent` 通过 `QMetaObject::invokeMethod(..., Qt::QueuedConnection)` 调用 `searchPanel->appendEvent(event)`（或仅收集后由 `setEvents` 回放）。
-2. 取消转发：连接 `SearchPanel::cancelRequested` 信号，将 `cancelFlag.store(true)`；求解返回后调用 `searchPanel->setRunning(false)`。
-3. 结果分派：`status == Completed` 时调用 `resultPage->setCompletedResult(matrix, result)`；`Cancelled` 时调用 `resultPage->setCancelled()`；`InvalidInput` 时调用 `resultPage->setError(...)`；随后调用 `searchPanel->setStatistics(result)`，小规模时再调用 `setEvents(result.events, result.eventsTruncated)`。
-4. 线程要求：`SearchPanel` 只在 GUI 线程访问；求解器回调在求解线程触发，不能直接操作任何 QWidget；取消检查为线程内只读布尔标志，无需加锁。
+1. **启动**。成员 3 的[独立版主窗口](../ui/main_window.cpp#L193-L243)或 [Studio 控制器](../../studio/src/b5_controller.cpp#L486-L530)把矩阵快照和策略交给后台线程。单次求解开启事件记录，独立版最多缓存 1024 条，Studio 最多缓存 2048 条。
+2. **取消**。独立版搜索面板发出 `cancelRequested`，由主窗口设置原子标志。Studio 求解时显示的[「取消」按钮](../../studio/qml/B5View.qml#L133-L139)调用 [`cancelSolve`](../../studio/src/b5_controller.cpp#L532)。成员 2 定义 `shouldCancel` 回调，成员 4 的搜索循环在检查点读取它。暂停回放不会发出取消请求。
+3. **返回**。两套界面都在求解结束后把结果送回界面线程。[独立版](../ui/main_window.cpp#L300-L340)先调用 `setStatistics`，有事件时再调用 `setEvents`。可选的 `onEvent` 回调在求解线程同步运行，不能直接修改界面。
+4. **回放**。Studio 的 [`finishSolve`](../../studio/src/b5_controller.cpp#L542-L593)先定位到已缓存的最后一步。[`updateReplayProjection`](../../studio/src/b5_controller.cpp#L668)根据当前步刷新计数和日志，[`B5TreeCanvas`](../../studio/src/b5_tree_canvas.cpp#L137)负责把路径画成树。上文 `SearchPanel` 的第 0 步显示规则仅适用于独立版，Studio 归零后显示起始计数。
 
 ## 7. 测试与验收
 

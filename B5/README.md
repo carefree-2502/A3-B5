@@ -1,6 +1,8 @@
 # B5 最佳任务分配方案
 
-本目录实现课程设计题目「最佳任务分配方案」的 C++17 命令行工程：给定 `n` 名人员与 `m` 项课题任务（`n >= m`），每人至多承担 1 项任务，求总经费最省的分配方案。
+**[四人分工与源码导航](../docs/TEAM.md)** · [本题职责与协作接口](#四人分工)
+
+本目录提供 C++17 求解核心、命令行程序 `b5_assignment` 和独立图形程序 `b5_gui`。[Studio](../studio/qml/B5View.qml) 使用同一份求解核心。给定 `n` 名人员与 `m` 项课题任务（`n >= m`），每人至多承担 1 项任务，求总经费最省的分配方案。
 
 核心设计严格对应原题两项要求：
 
@@ -60,7 +62,7 @@ g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -I B5 \
 ./build/b5_assignment.exe
 ```
 
-## 成员 2：求解控制、搜索事件与搜索面板
+## 求解控制与搜索事件
 
 原有两参 `solveAssignment(cost, mode)` 保持不变；需要取消检查或搜索事件时传入 `b5::SolveOptions`：
 
@@ -87,7 +89,7 @@ python -X utf8 tools/ci/run_cpp_checks.py --mode standalone
 python -X utf8 tools/ci/run_cpp_checks.py --mode qt-cmake
 ```
 
-## 图形界面（B5 GUI）
+## 独立图形界面（B5 GUI）
 
 - 主窗口 `b5::MainWindow`（`ui/main_window.hpp/.cpp`）：顶部选择搜索策略、点击「求解」/「取消」；页签为「矩阵与结果」（左：成员 1 的矩阵录入页；右：成员 1 的结果页）、「搜索过程」（默认接入成员 2 的搜索面板）、「性能对比」（四种策略的最优费用、节点计数与中位数耗时，见下文「性能对比」）。
 - 图形入口 `app/gui_main.cpp`，CMake 目标 `b5_gui`；命令行程序 `b5_assignment`、核心库 `b5_core`、Qt 组件库 `b5_qt_components`、测试都保持独立目标。
@@ -95,7 +97,7 @@ python -X utf8 tools/ci/run_cpp_checks.py --mode qt-cmake
 
 ```bash
 cmake -S B5 -B build/b5 -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/b5 --target b5_gui
+cmake --build build/b5
 ./build/b5/b5_gui
 ctest --test-dir build/b5 --output-on-failure
 ```
@@ -103,43 +105,27 @@ ctest --test-dir build/b5 --output-on-failure
   - Windows 下运行 `b5_gui.exe` 需要 Qt 的 `bin` 目录在 `PATH` 中（或在 Qt Creator 里用对应 kit 运行）；构建时会把 `B5/data` 复制到可执行文件旁，界面上的「加载样例」可直接使用。
   - 也可以 `b5_gui <费用文件>` 预载入一个矩阵文件。
 
-## 剩余工作与三人分工
+## 四人分工
 
-以现有命令行版本为起点。费用矩阵、文件与终端输入、四种求解策略、文本输出和核心单测已经完成。接下来交付 Qt 桌面界面、搜索过程演示、可复现的性能对比和完整的构建验收。
+所有路径以 `B5/` 为基准，Studio 文件另标。按页面查源码和测试用例，见[四人分工与源码导航](../docs/TEAM.md)。
 
-### 成员 1｜矩阵录入和结果页面
+| 成员 | GitHub 账号 | 主要职责 | 文件入口 |
+| --- | --- | --- | --- |
+| 1 | [carefree-2502](../docs/TEAM.md#carefree-2502) | 编辑和校验矩阵、样例导入、随机生成、输入锁定、分配清单和未分配人员 | [录入页](ui/cost_input_page.cpp) · [结果页](ui/result_page.cpp) · [Studio 矩阵与结果](../studio/qml/B5View.qml#L167-L638) |
+| 2 | [Zarken2997](../docs/TEAM.md#zarken2997) | 定义受控求解接口和搜索事件，维护回放操作、路径日志及节点统计口径 | [控制参数](solver/assignment_solver.hpp#L34) · [事件定义](model/assignment_result.hpp#L27) · [搜索面板](ui/search_panel.cpp) · [Studio 回放](../studio/src/b5_controller.cpp#L595-L730) |
+| 3 | [1thirteen](../docs/TEAM.md#1thirteen) | 组装主窗口、启动和回收后台线程、转发取消、计时、独立验算、配置 GUI 构建 | [主窗口](ui/main_window.cpp) · [性能核心](model/performance.cpp) · [性能页](ui/performance_page.cpp) · [Studio 对比](../studio/src/b5_controller.cpp#L731) · [构建](CMakeLists.txt) |
+| 4 | [puresky271](../docs/TEAM.md#puresky271) | 一维矩阵封装、四种搜索策略、下界、节点取消检查、命令行、树画布和跨平台交付 | [矩阵](model/cost_matrix.hpp) · [求解器](solver/assignment_solver.cpp) · [命令行](app/main.cpp) · [Studio 树画布](../studio/src/b5_tree_canvas.cpp) |
 
-1. **做矩阵编辑页。** 在 `ui/cost_input_page.hpp/.cpp` 提供人数、任务数和费用表格。检查 `n >= m > 0`，费用为非负整数且在 `int` 范围内。未填写的格子提示补填，支持定位错误行列。
-2. **接入导入和随机生成。** 复用 `input/` 的文件校验逻辑，提供加载样例和导入文件。导入失败时保留当前编辑内容。随机生成支持尺寸、费用范围和种子，同一组参数和种子应生成相同矩阵。
-3. **交付已校验的矩阵。** 使用现有 `b5::CostMatrix`，向成员 3 提供矩阵快照及锁定编辑的页面接口。界面行列从 1 开始编号，底层索引沿用现有约定。
-4. **做结果页。** 在 `ui/result_page.hpp/.cpp` 显示任务、人员、单项费用、总费用和未分配人员。接收本次矩阵快照和成员 2 提供的求解状态及结果。仅在求解完成时把总费用标为最优。
-5. **验收。** 分别手工录入和导入 4×3 样例，结果页显示费用 6、2、1，合计 9，人员 4 未分配。错误文件导入、空单元格和超范围费用要给出清楚的提示。向成员 3 交付两个页面、接入说明和测试结果。
+### 一次求解怎样交接
 
-### 成员 2｜求解控制和搜索过程展示
+1. 成员 1 的页面检查输入，成员 3 获取本次矩阵快照，锁定编辑并启动后台任务。矩阵容器由成员 4 维护。
+2. 成员 4 的求解器决定选人、回溯和剪枝。成员 2 的事件接口记录这些动作。成员 3 通过取消回调传递停止请求。
+3. 求解完成后，成员 3 把结果送回界面。成员 1 展示分配，成员 2 负责回放。Studio 中，成员 4 的画布把回放路径画成树。
+4. 性能对比单独执行。成员 3 对同一矩阵运行四种策略，关闭事件记录，分别校验返回方案并比较费用。4×3 样例最小费用为 9，按任务顺序分配给人员 2、1、3，人员 4 空闲。
 
-1. **给现有求解器增加可选控制接口。** 在 `solver/assignment_solver.hpp/.cpp` 提供进度事件和取消检查，保留现有命令行调用方式。与成员 3 先确定数据接口，运行结果要能区分完成、取消和错误。
-2. **记录可解释的搜索事件。** 小规模输入优先展示基础回溯和分支限界的选人、回溯、发现更优方案与剪枝，提供当前费用、下界或剪枝原因所需的数据。大规模输入限制事件缓存及刷新频率，界面以统计汇总为主。
-3. **做搜索面板。** 在 `ui/search_panel.hpp/.cpp` 展示当前分配路径、已访问节点和剪枝数。小规模演示支持逐步播放、暂停和继续，取消求解由成员 3 将请求转发给求解器。
-4. **补核心回归和算法说明。** 在 `tests/` 覆盖取消、重复运行和关闭事件记录的行为。说明四种策略的时间和空间开销，写清 DFS 的进入、剪枝与评估节点，以及 A* 的出队与生成节点各自如何统计，供成员 3 写性能报告。
-5. **验收。** 原有四种策略单测继续通过，演示能看到分支限界至少剪掉一个分支，开关事件记录不改变最优费用。取消后可重新求解。向成员 3 交付控制接口、搜索面板与统计定义。
+## 接口约定
 
-### 成员 3｜主窗口、性能对比和工程交付
-
-1. **先搭建可集成的应用。** 新建 `B5/CMakeLists.txt` 和 GUI 入口，把核心库、原命令行程序、Qt 界面和测试设成独立目标。对齐现有 CI 检查，让纯 C++ 检查继续构建命令行程序，通过 CMake 构建和测试 GUI。
-2. **组装主窗口。** 在 `ui/main_window.hpp/.cpp` 接入成员 1 的录入与结果页，以及成员 2 的搜索面板。主窗口负责选择策略、在后台使用矩阵快照求解、更新界面、取消与窗口关闭时的任务清理。
-3. **接通求解状态。** 运行期间锁定输入和重复启动，完成、取消或出错后恢复操作。编辑矩阵后清除旧结果或明确标注其对应的输入，避免将旧分配显示在新矩阵上。
-4. **做性能对比。** 用同一批矩阵运行现有四种策略，展示最优费用、各策略的节点计数和求解耗时。关闭过程展示，使用同一 Release 构建重复计时并记录中位数，排除文件读取和界面刷新。对于并列最优解，对比最优费用并分别检查方案是否合法。超时或取消单独标记。
-5. **汇总验收和报告。** 收齐成员 1 的样例与种子、成员 2 的复杂度说明和节点统计口径，记录编译环境、命令、测试数据及实测结果。复核干净构建、CTest、原 CLI 和 GUI 的完整流程，提供运行说明与展示截图。
-
-### 交接顺序
-
-1. 三人先对齐矩阵快照、进度事件和求解结果的接口。成员 3 搭建 CMake 和主窗口骨架，成员 1、2 并行开发自己的模块。
-2. 先跑通「录入或导入 → 选择算法 → 求解 → 显示结果」，用 4×3 样例核对最小费用 9。
-3. 接入过程演示、取消和性能对比，再验证无效输入、并列最优解和取消后重跑，最后汇总报告。
-
-## 接口约定（成员 1 / 2 / 3 对齐，成员 3 起草）
-
-以下接口是当前代码已按之实现或预留的契约，改动前请先在 Issue 中说明。
+以下 `CostInputPage`、`MainWindow`、`ResultPage` 和 `SearchPanel` 属于独立版。Studio 的对应入口是 [`B5View.qml`](../studio/qml/B5View.qml) 和 [`B5Controller`](../studio/src/b5_controller.cpp)。两套界面共用 `CostMatrix`、`SolveOptions` 和 `AssignmentResult`。
 
 ### 矩阵快照（成员 1 → 成员 3）
 
@@ -148,10 +134,10 @@ ctest --test-dir build/b5 --output-on-failure
 - 开始求解前调用 `CostInputPage::setEditingLocked(true)` 锁定录入页；完成、取消或出错后解锁。
 - 任何尺寸或单元格改动都会发出 `CostInputPage::matrixChanged()`；主窗口收到后同步清除结果页、搜索面板与性能对比页中的旧结果并提示需要重新求解，避免把旧分配或旧统计显示在新矩阵上。
 
-### 进度事件与取消（成员 2 ↔ 成员 3）
+### 进度事件与取消（成员 2、3、4）
 
 - 类型在 [`model/assignment_result.hpp`](model/assignment_result.hpp) 与 [`solver/assignment_solver.hpp`](solver/assignment_solver.hpp)：`SolveStatus`、`SearchEventKind`、`PruneReason`、`SearchEvent` 与 `SolveOptions`。
-- 成员 2 的受控入口：
+- 成员 2 维护控制参数和事件格式，成员 3 设置回调，成员 4 的求解器在搜索过程中读取参数。三参数重载如下。
 
 ```cpp
 AssignmentResult solveAssignment(const CostMatrix& cost, SolveMode mode,
@@ -161,12 +147,12 @@ AssignmentResult solveAssignment(const CostMatrix& cost, SolveMode mode,
   原有两参数 `AssignmentResult solveAssignment(const CostMatrix&, SolveMode)` 保持不变，命令行程序继续使用。
 - `SolveOptions::onEvent(const SearchEvent&)` 在求解线程内同步调用，**回调中不得直接操作界面对象**；界面通过排队信号刷新，或在求解返回后使用 `result.events` 缓存。
 - `SolveOptions::shouldCancel()` 返回 `true` 表示请求取消；求解器在 DFS 节点入口、候选人员前以及 A* 出队与生成候选前检查，并返回 `SolveStatus::Cancelled`。
-- 本次主窗口使用 `recordEvents = true`、`maxEvents = 1024` 与读取取消标志的 `shouldCancel`；求解完成后把 `events` 与截断标志交给 `SearchPanel` 回放。
+- 单次求解时，[独立版主窗口](ui/main_window.cpp#L228-L241)最多缓存 1024 条事件，[Studio 控制器](../studio/src/b5_controller.cpp#L518-L528)最多缓存 2048 条。上限只影响回放可见的前缀，搜索仍可继续。
 - 事件类型：`EnterNode` / `ChoosePerson` / `Backtrack` / `NewBest` / `Prune`；`SearchEvent` 带当前任务、人员、`currentCost`、`lowerBound`、`pruneReason`、`bestCost`、`hasBest` 及累计 `expandedNodes` / `generatedNodes` / `prunedBranches`，足够搜索面板重建当前分配路径和统计。
 - `maxEvents` 为 0 表示不限；超过上限后只计数并置 `eventsTruncated = true`，不再缓存或回调。
 - 完整语义、统计口径与集成步骤见 [`docs/member2_search_design.md`](docs/member2_search_design.md)。
 
-### 求解结果（成员 2 → 成员 3 → 成员 1）
+### 求解结果（成员 4 的方案和成员 2 的事件由成员 3 分发）
 
 - `AssignmentResult::status` 区分 `NotRun` / `Completed` / `Cancelled` / `InvalidInput`；`feasible` 仅在 `Completed` 且找到完整方案时为 true；`Cancelled` 时保留取消前当前最好方案，但不保证最优。
 - 成员 1 的 `ResultPage` 提供 `setCompletedResult(matrix, result)`、`setCancelled()`、`setError(message)`、`clear()`；主窗口只在完成时以本次矩阵快照调用 `setCompletedResult`。
@@ -185,4 +171,4 @@ AssignmentResult solveAssignment(const CostMatrix& cost, SolveMode mode,
   - `runPerformanceComparison(snapshot, options, cancelRequested, onStrategyFinished)` 用**同一份矩阵快照**依次运行 `naive` / `prune` / `bnb` / `astar`，只对 `solveAssignment` 调用本身计时（不含矩阵读取、界面刷新与过程展示），每个策略重复 `options.repetitions` 次取中位数；单次耗时超过 `options.timeoutMilliseconds` 记为该策略「超时」并跳过剩余重复；`cancelRequested` 返回 true 后当前与后续策略标为「取消」；
   - `PerformanceReport` 汇总四种策略的最优费用是否一致、完成策略的方案是否全部合法、是否存在并列最优方案（多个策略给出不同方案但费用相同），供界面摘要显示。
 - 界面 [`ui/performance_page.hpp`](ui/performance_page.hpp) / [`.cpp`](ui/performance_page.cpp)：顶部设置重复次数（1–20，默认 5）与单次超时（100–600000 ms，默认 30000），点击「开始对比」由主窗口取矩阵快照后启动后台线程；表格列出策略、状态、最优费用、展开节点、剪枝分支、生成节点、中位数耗时与方案校验；取消、超时与失败分别标记，不混入完成结果；页面关闭时请求取消并等待后台线程结束。
-- 性能对比核心调用成员 2 的受控入口（`recordEvents = false` 关闭事件构造），在节点粒度响应取消，并按批次采样时钟以支持单次超时中途打断，避免大矩阵求解卡死且不扭曲中位数耗时。主窗口求解同样使用成员 2 的受控入口，可按节点取消并记录事件。
+- 性能对比核心调用四种策略共用的受控入口（`recordEvents = false` 关闭事件构造），在节点粒度响应取消，并按批次采样时钟以支持单次超时中途打断，避免大矩阵求解卡死且不扭曲中位数耗时。单次求解也通过同一入口检查取消请求，并额外记录回放事件。
